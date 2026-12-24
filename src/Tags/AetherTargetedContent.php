@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Tags;
 
 use Carbon\CarbonImmutable;
-use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -66,8 +65,9 @@ class AetherTargetedContent extends Tags
      * Whether rendered content stays inside a `template` element around it, as a browser parses it.
      *
      * Content without `</template` cannot close the element, so it is not parsed. Otherwise the
-     * content is parsed by the HTML parser inside a `template` followed by a marker, and stays
-     * inside when the body holds exactly those two. That parser reads `noscript` content as
+     * content is parsed by the HTML parser inside a `template` followed by a marker whose id is
+     * random, so the content cannot forge it, and stays inside when the marker directly follows
+     * that `template`. That parser reads `noscript` content as
      * markup, as a browser with scripts off does, while a browser with scripts on reads it as
      * text, which can hide an end tag from the parser here; content with both is refused.
      *
@@ -83,14 +83,10 @@ class AetherTargetedContent extends Tags
             return false;
         }
 
-        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><head></head><body><template>'.$content.'</template><i id="aether-targeted-content-end"></i></body></html>', LIBXML_NOERROR, 'UTF-8');
-        $nodes = $document->body?->childNodes;
-        $template = $nodes?->item(0);
-        $end = $nodes?->item(1);
+        $marker = bin2hex(random_bytes(16));
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><head></head><body><template>'.$content.'</template><i id="'.$marker.'"></i></body></html>', LIBXML_NOERROR, 'UTF-8');
 
-        return $nodes?->length === 2
-            && $template instanceof Element && $template->localName === 'template'
-            && $end instanceof Element && $end->getAttribute('id') === 'aether-targeted-content-end';
+        return $document->getElementById($marker)?->previousSibling === $document->querySelector('body > template');
     }
 
     /**

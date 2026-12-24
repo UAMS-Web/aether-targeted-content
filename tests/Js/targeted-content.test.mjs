@@ -10,6 +10,8 @@ const root = new URL('../../', import.meta.url)
 const source = readFileSync(new URL('resources/frontend/targeted-content.js', root), 'utf8')
 const agents = JSON.parse(readFileSync(new URL('tests/Fixtures/user-agents.json', root), 'utf8'))
 const view = readFileSync(new URL('resources/views/page_builder/_uamsweb_block_targeted_content.antlers.html', root), 'utf8')
+// The tag that writes each row's template for the view
+const tag = readFileSync(new URL('src/Tags/AetherTargetedContent.php', root), 'utf8')
 const SELECTOR = '[data-aether-targeted-content]:not([data-aether-targeted-content-decided])'
 
 // 2026-03-10 12:00:30 UTC, half a minute past the minute
@@ -230,11 +232,12 @@ describe('the block view', () => {
 
         expect([...read].sort()).toEqual(['data-aether-targeted-content', 'data-aether-targeted-content-default', 'data-aether-targeted-content-variant'])
         for (const name of read) {
-            expect(view).toMatch(new RegExp(`<[a-z]+ [^>]*\\b${name}(?=[\\s=>])`))
+            expect(`${view}\n${tag}`).toMatch(new RegExp(`<[a-z]+ [^>]*\\b${name}(?=[\\s=>])`))
         }
     })
 
-    it('renders each row in a template', () => {
-        expect(view).toMatch(/<template data-aether-targeted-content-variant=/)
+    it('renders each row in a template, through the tag that writes it', () => {
+        expect(view).toMatch(/\{\{ aether_targeted_content:variant :plan="variant:browser_plan"/)
+        expect(tag).toMatch(/'<template data-aether-targeted-content-variant="'/)
     })
 })

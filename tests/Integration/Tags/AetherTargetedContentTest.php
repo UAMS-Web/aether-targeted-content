@@ -216,6 +216,9 @@ it('leaves out a row whose content would close its template, and logs the row an
     'an end tag after a comment that opens a template' => ['<!--<template>--></template><script>x()</script>'],
     'an extra end tag after a balanced template' => ['<template><p>a</p></template></template><p>b</p>'],
     'an end tag that only text follows' => ['</template>leaked'],
+    'an end tag then a forged marker around a script' => ['</template><i id="aether-targeted-content-end"><script>x()</script>'],
+    'an end tag then an element left open around the rest' => ['</template><div><script>x()</script>'],
+    'an end tag then a raw-text element that swallows the rest' => ['</template><textarea>'],
     'an end tag a noscript hides from the parser here' => ['<noscript><p title="</noscript></template><script>x()</script>">'],
 ]);
 

@@ -192,7 +192,7 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Decision.**
 - The browser path renders each row's content first, in the `aether_targeted_content:variant` tag pair, which also writes the row's `template` element.
-- Content holding `</template` is parsed by PHP's HTML parser (`Dom\HTMLDocument`) inside a `template` followed by a marker. The row is left out, content and all, unless the body holds exactly the `template` and the marker. A warning names the row's label and the page's path, without the query string.
+- Content holding `</template` is parsed by PHP's HTML parser (`Dom\HTMLDocument`) inside a `template` followed by a marker with a random id, so content cannot forge it. The row is left out, content and all, unless the marker directly follows that `template`. A warning names the row's label and the page's path, without the query string.
 - Content holding both `<noscript` and `</template` is left out without parsing.
 - The server path is unchanged, since it uses no `template`.
 
