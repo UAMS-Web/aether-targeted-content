@@ -9,22 +9,20 @@ declare(strict_types=1);
 |
 | Statamic merges this file into the application's config under the add-on's
 | handle (the package name without its vendor: `aether-targeted-content`), so
-| `config('aether-targeted-content.some_key')` reads it. The host publishes it
-| to its own `config/` directory with:
+| `config('aether-targeted-content.register_block')` reads it. The host
+| publishes it to its own `config/` directory with:
 |
 |     php artisan vendor:publish --tag=aether-targeted-content-config
-|
-| Rename this file to `config/<handle>.php` when the package is renamed. Delete
-| it, and the config test in `tests/Integration/ServiceProviderTest.php`, if the
-| add-on has no settings.
-|
-| Give every setting a comment saying what it does and which values it takes,
-| and a default that is safe to leave unset.
 |
 */
 
 return [
 
-    // 'some_key' => 'default',
+    // Whether the add-on registers its Targeted Content block with the page builder.
+    // `true` (the default) offers the block in the page builder's block picker; `false`
+    // leaves it unregistered, as though the add-on were not installed. The page builder's
+    // own `aether-page-builder.blocks.disabled` list, naming the handle
+    // `uamsweb_block_targeted_content`, turns the block off too, whatever this is set to.
+    'register_block' => true,
 
 ];
