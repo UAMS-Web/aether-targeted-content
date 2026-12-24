@@ -430,3 +430,54 @@ it('keeps a row whose uncached region renders in place, on a route without the s
     // Expect the row kept, its region rendered inside the template
     expect(renderedPage($block))->toMatch('/<template data-aether-targeted-content-variant="[^"]*">\s*<p class="fixture-uncached">Rendered in place<\/p>\s*<\/template>/');
 });
+
+it('logs a condition that is not registered once, from a block on either path, and leaves its rows out', function (): void {
+    // Store a browser-path block and a server-path block, each with a row naming a missing condition
+    $browser = storedTargetedBlock();
+    $browser['variants'] = [storedVariant('weekday-browser', 'all', [['id' => 'c-9', 'type' => 'weekday', 'enabled' => true, 'days' => ['monday']]], [storedText('t-9', 'Happy Monday')])];
+    $server = storedServerBlock();
+    $server['variants'] = [
+        storedVariant('members', 'all', [['id' => 'c-3', 'type' => 'signed_in', 'enabled' => true, 'state' => 'signed_in']], [storedText('t-3', 'Members only')]),
+        storedVariant('weekday-server', 'all', [['id' => 'c-10', 'type' => 'weekday', 'enabled' => true, 'days' => ['monday']]], [storedText('t-10', 'Monday members')]),
+    ];
+
+    // Watch the log, and render both for one visit
+    $conditions = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$conditions): void {
+        if (\array_key_exists('condition', $event->context)) {
+            $conditions[] = $event->context['condition'];
+        }
+    });
+    visiting('/campaigns/monday?utm_campaign=spring');
+    $html = renderedPage($browser).renderedPage($server);
+
+    // Expect one warning for the handle, and neither row in the page
+    expect($conditions)->toBe(['weekday'])
+        ->and($html)->not->toContain('Happy Monday')
+        ->and($html)->not->toContain('Monday members');
+});
+
+it('logs a condition that is not registered once, however many visits render a server-path block', function (): void {
+    // Store a server-path block with a row naming a missing condition
+    $block = storedServerBlock();
+    $block['variants'] = [
+        storedVariant('members', 'all', [['id' => 'c-3', 'type' => 'signed_in', 'enabled' => true, 'state' => 'signed_in']], [storedText('t-3', 'Members only')]),
+        storedVariant('weekday-server', 'all', [['id' => 'c-10', 'type' => 'weekday', 'enabled' => true, 'days' => ['monday']]], [storedText('t-10', 'Monday members')]),
+    ];
+
+    // Watch the log, and render it for three visits, each its own request, as its uncached region is
+    $conditions = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$conditions): void {
+        if (\array_key_exists('condition', $event->context)) {
+            $conditions[] = $event->context['condition'];
+        }
+    });
+    foreach (['/one', '/two', '/three'] as $uri) {
+        app()->forgetScopedInstances();
+        visiting($uri);
+        renderedPage($block);
+    }
+
+    // Expect one warning, from the first visit
+    expect($conditions)->toBe(['weekday']);
+});

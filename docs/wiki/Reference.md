@@ -3,7 +3,7 @@ The add-on's settings, read from `config/aether-targeted-content.php` once the h
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `register_block` | `true`, `false` | `true` | Whether the add-on registers the Targeted Content block (`uamsweb_block_targeted_content`) with the page builder. `false` leaves the block out of the page builder's picker. |
-| `conditions.disabled` | a list of condition handles | `[]` | The display conditions to turn off. A turned-off condition is left out of the enabled conditions, and a row that still uses one does not match. A single handle as a string turns that one off. The add-on ships `date_range`, `campaign_parameter`, `device`, `referrer`, `signed_in` and, while `region.country_header` is set, `region`. |
+| `conditions.disabled` | a list of condition handles | `[]` | The display conditions to turn off. A turned-off condition is left out of the enabled conditions, and a row that still uses one is left out of the page, with a warning in the log naming the condition. A single handle as a string turns that one off. The add-on ships `date_range`, `campaign_parameter`, `device`, `referrer`, `signed_in` and, while `region.country_header` is set, `region`. |
 | `region.country_header` | a request header's name, such as `CF-IPCountry` | `null` | The header the site's edge sets to the visitor's country. While it is empty the `region` condition is not registered or offered to editors. See [Region headers](#region-headers). |
 | `region.subdivision_header` | a request header's name, such as `CF-Region-Code` | `null` | The header the site's edge sets to the visitor's state or province. Optional: without it, a `region` condition that names subdivisions never matches. |
 
