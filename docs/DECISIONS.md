@@ -26,16 +26,6 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 ---
 
-## 2026-10-14: Started from the add-on template (repository setup)
-
-**Decision.** This repository started from `UAMS-Web/statamic-addon-template`. It starts with the template's copy of the synced files, which gets no updates until the repository is added to the sync in `UAMS-Web/uams-claude-skills`. It has no `LICENSE`, and `composer.json` has no `license` field.
-
-**Why.** The template is itself a sync target (`UAMS-Web/uams-claude-skills#466`), so "Use this template" copies what its last sync left, and the first sync of the new repository brings those copies up to date. The license waits on the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`.
-
-**Rejected.** Copying a license from an existing add-on: legal has not decided which license applies.
-
-**Companion.** `UAMS-Web/uams-statamic#261`.
-
 ## 2026-12-05: A template repository skips the wiki currency check (#134)
 
 **Decision.** `publish-wiki.yml` runs `check-wiki-current.mjs` before publishing, except where `github.event.repository.is_template` is true.
@@ -65,3 +55,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Linux only, which leaves both guards untested where they matter. Windows and macOS legs: no failure that only macOS shows is on record.
 
 **Companion.** `UAMS-Web/statamic-addon-template#201`.
+
+## 2026-12-23: Started from the add-on template, as `UAMSWeb\Aether\TargetedContent` (#1)
+
+**Decision.** This repository started from `UAMS-Web/statamic-addon-template@1c96701`. The package is `uams-web/aether-targeted-content`, the namespace `UAMSWeb\Aether\TargetedContent` (mapped to `src/`), and the configuration handle `aether-targeted-content`. It starts with the template's copy of the synced files, which gets no updates until the first sync from `UAMS-Web/uams-claude-skills` (`UAMS-Web/uams-claude-skills#1295`). It has no `LICENSE`, and `composer.json` has no `license` field.
+
+**Why.** Every add-on in the Aether ecosystem sits under `UAMSWeb\Aether\`, and no family groups this one with another package, so it takes the `UAMSWeb\Aether\<Product>` shape. The configuration handle is the package name without its vendor, as Statamic reads it. The license waits on the general decision from UAMS legal in `UAMS-Web/uams-statamic#261`.
+
+**Rejected.** A family level such as `UAMSWeb\Aether\PageBuilder\TargetedContent`: no other package shares it, and a level can be added only by a rename. Copying a license from an existing add-on: legal has not decided which license applies.
+
+**Companion.** `UAMS-Web/aether-targeted-content#1`.
