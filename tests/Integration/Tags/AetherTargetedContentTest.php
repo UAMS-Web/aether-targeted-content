@@ -103,6 +103,8 @@ it('reads the page address Statamic posts for an uncached region, trimmed, for t
 })->with([
     'the campaign' => ['http://localhost/page?utm_campaign=spring', true],
     'the campaign with spaces' => ['http://localhost/page?utm_campaign=+spring+', true],
+    'the campaign with a zero-width space' => ['http://localhost/page?utm_campaign=spring%E2%80%8B', true],
+    'the campaign with a no-break space' => ['http://localhost/page?utm_campaign=%C2%A0spring', true],
     'no campaign' => ['http://localhost/page', false],
     'another campaign' => ['http://localhost/page?utm_campaign=fall', false],
 ]);

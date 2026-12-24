@@ -347,7 +347,7 @@ it("offers one condition set per enabled condition, with each condition's fields
 
 it('names the path each condition puts the block on, in its set', function (): void {
     $sets = arrayAt(fieldtypeConfig('aether_targeted_content_conditions'), 'sets.conditions.sets');
-    $browser = "Decided in the visitor's browser. The page stays cached, and every row the browser can decide is in its source.";
+    $browser = "Decided in the visitor's browser, where the page stays cached and every row the browser can decide is in its source, unless another condition in the block is marked (uncached).";
     $server = 'Needs the server: the whole block is rendered for each visit, outside the page cache, and only the matching row is sent.';
     $refused = 'Not delivered yet: a row with this condition is left out of the page, content and all.';
 

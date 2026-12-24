@@ -122,7 +122,7 @@ class Conditions extends Replicator
         // The handles are non-numeric strings, which PHP compares the same way strictly or not
         // @pest-mutate-ignore: TrueToFalse
         if ($condition instanceof BrowserCondition && \in_array($condition->handle(), BrowserPlan::BROWSER_HANDLES, true)) {
-            return ['', "Decided in the visitor's browser. The page stays cached, and every row the browser can decide is in its source."];
+            return ['', "Decided in the visitor's browser, where the page stays cached and every row the browser can decide is in its source, unless another condition in the block is marked (uncached)."];
         }
 
         return [' (not shown yet)', 'Not delivered yet: a row with this condition is left out of the page, content and all.'];

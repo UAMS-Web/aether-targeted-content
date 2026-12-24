@@ -52,7 +52,8 @@ In the Control Panel, each condition's name says its path: `(uncached)` after a 
 - **What is cached.** The rest of the page keeps its static cache. The block's container, `data-aether-targeted-content-server`, holds Statamic's uncached region, which is rendered for each visit.
 - **How the row is picked.** The server reads the visit (the query string, the user agent, the clock, the signed-in user and the configured region headers) and shows the first row that matches, deciding every row, the cache-safe ones included. A date range is read on the server's clock.
 - **Under full static caching.** Statamic serves the page's file and its script then asks the server for the region, so the block is empty until that request returns. The add-on reads the visit's query parameters from the page's address that request carries.
-- **The cost.** A server render of the block on every page view; under half static caching it happens inside the page's own request, and under full static caching it is an extra request from each visitor's browser. The cost on a given site is not measured here.
+- **The cost.** On every page view, Statamic finds the page's entry and rebuilds its cascade (its globals and the like) for the uncached region, then the add-on renders the block. Under half static caching this happens inside the page's own request; under full static caching it is an extra request from each visitor's browser, after a request for a CSRF token. The cost on a given site is not measured here.
+- **What it depends on.** The guarantee that one visitor's row never reaches another holds only where Statamic's static caching serves the page, or where nothing caches the page's HTML at all. An outer `{{ cache }}` tag around the block, or a CDN that caches the page's HTML, stores the first visitor's row and serves it to everyone.
 
 ### Browser path
 

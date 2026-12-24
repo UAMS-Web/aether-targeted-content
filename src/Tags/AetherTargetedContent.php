@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Tags;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Statamic\Facades\User;
 use Statamic\Fields\Value;
 use Statamic\Tags\Tags;
@@ -120,7 +121,7 @@ class AetherTargetedContent extends Tags
         if (\is_string($url)) {
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
             $request = $request->duplicate(array_map(static function (mixed $value): mixed {
-                $trimmed = \is_string($value) ? trim($value) : $value;
+                $trimmed = \is_string($value) ? Str::trim($value) : $value;
 
                 return $trimmed === '' ? null : $trimmed;
             }, $query));
