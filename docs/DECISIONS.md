@@ -213,14 +213,14 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
 
-## 2026-12-24: A browser-path row holding an uncached region is left out under static caching (#41)
+## 2026-12-24: A browser-path row holding an uncached region is left out (#41)
 
 **Decision.**
 - When a browser-path row's rendered content holds Statamic's uncached-region placeholder (matched with `NoCacheReplacer::PATTERN`), the `aether_targeted_content:variant` tag leaves the row out, content and all, and logs a warning with the row's label and the page's path.
-- With no static cache on the route, Statamic renders the region in place, so the row is kept and checked like any other.
+- Statamic adds its static cache middleware to every front-end route (`statamic.web`), whatever the strategy, so on a site's pages the region is always deferred and the row always left out. Only on a route without that middleware does the region render in place, and the row is then kept and checked like any other.
 
 **Why.**
-- Under static caching the region is only a placeholder when the row is checked; Statamic fills it in for each visit afterward, so a stray `</template>` in it would reach the page unchecked, the leak #35 closed for every other row.
+- The region is only a placeholder when the row is checked; Statamic fills it in afterward, so a stray `</template>` in it would reach the page unchecked, the leak #35 closed for every other row.
 - A region filled in for each visit also defeats the browser path's purpose, a row the page cache can hold.
 
 **Rejected.**
@@ -228,7 +228,9 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Checking the filled-in content when Statamic replaces the placeholder: that runs in Statamic's response replacer, outside the add-on, for every region on the page.
 - Moving such a block to the server path: a row's blocks do not say whether they use `nocache` until they render, after the path is chosen.
 
-**Residual.** None known: a site's block that uses `nocache` inside a variant is now refused rather than unchecked.
+**Residual.**
+- A site's own replacer, registered in `statamic.static_caching.replacers`, also runs after the check; none of Statamic's own carries markup.
+- The left-out row's region is still pushed to Statamic's uncached-region session before the row is dropped. Under full static caching, each visit's `/!/nocache` request renders it and returns its HTML in the JSON, where the script finds no placeholder for it, so nothing reaches the page; it costs one extra render.
 
 **Companion.** `UAMS-Web/aether-targeted-content#41`, a follow-up to `UAMS-Web/aether-targeted-content#35`.
 

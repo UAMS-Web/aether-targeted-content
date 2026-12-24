@@ -379,7 +379,7 @@ it('keeps a row whose blocks use balanced templates, as Alpine does', function (
         ->and($rows->item(0)?->textContent)->toContain('Player');
 });
 
-it('leaves out a row holding an uncached region under static caching, whose filled-in content is never checked', function (): void {
+it('leaves out a row holding an uncached region on a cached route, whose filled-in content is never checked', function (): void {
     // Store a browser-path row whose block renders a raw end tag inside an uncached region
     $block = storedTargetedBlock();
     $block['variants'] = [
@@ -418,8 +418,8 @@ it('leaves out a row holding an uncached region under static caching, whose fill
         ->and($html)->toContain('<p class="fixture-text">Welcome</p>');
 });
 
-it('keeps a row whose uncached region renders in place, when no static cache is used, and checks it there', function (): void {
-    // Store a browser-path row whose uncached region renders safe text, with no static cache on the route
+it('keeps a row whose uncached region renders in place, on a route without the static cache middleware, and checks it there', function (): void {
+    // Store a browser-path row whose uncached region renders safe text, rendered with no route, as outside Statamic's front end
     $block = storedTargetedBlock();
     $block['variants'] = [
         storedVariant('inline', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [

@@ -41,9 +41,9 @@ class AetherTargetedContent extends Tags
      * `label` and the page's path. A balanced `template` inside the content, as Alpine's
      * `x-if` uses, is kept.
      *
-     * A row holding an uncached region (`nocache`) is left out too: under static caching the
-     * region is a placeholder here, filled in for each visit after this check, so its content
-     * cannot be read.
+     * A row holding an uncached region (`nocache`) is left out too: on a route Statamic's static
+     * cache middleware runs on, which is every front-end route whatever the strategy, the region
+     * is a placeholder here, filled in after this check, so its content cannot be read.
      */
     public function variant(): string
     {
