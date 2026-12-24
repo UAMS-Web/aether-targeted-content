@@ -328,3 +328,21 @@ it("keeps a member's row out of the static cache, and serves a guest the default
         ->and($cached)->not->toContain('Members only')
         ->and($cached)->not->toContain('Welcome');
 });
+
+it('leaves out a row whose content would close its template, keeping its markup out of the page', function (): void {
+    // Store a row whose block renders a raw end tag, followed by markup that would run
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('breakout', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [storedText('t-1', 'Escaped</TEMPLATE><script>leaked()</script>')]),
+        storedVariant('phones', 'any', [['id' => 'c-2', 'type' => 'device', 'enabled' => true, 'devices' => ['phone']]], [storedText('t-2', 'On the go')]),
+    ];
+
+    $html = renderedPage($block);
+
+    // Expect the row gone, content and all, and the next row and the default content kept
+    expect($html)->not->toContain('leaked()')
+        ->and($html)->not->toContain('Escaped')
+        ->and(substr_count($html, '<template'))->toBe(1)
+        ->and($html)->toContain('<p class="fixture-text">On the go</p>')
+        ->and($html)->toContain('<p class="fixture-text">Welcome</p>');
+});

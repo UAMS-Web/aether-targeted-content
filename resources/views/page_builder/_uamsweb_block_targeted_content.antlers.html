@@ -14,7 +14,8 @@
 	browser can decide is a `template` element, which the browser neither shows nor loads; its
 	`data-aether-targeted-content-variant` attribute holds the row's plan, the JSON written by
 	the `aether_targeted_content_variants` fieldtype as `browser_plan`. A row whose plan is empty
-	carries a condition the browser cannot decide, so it is left out with its content. The
+	carries a condition the browser cannot decide, so it is left out with its content, and so
+	is a row whose content renders `</template`, which would close its `template` early. The
 	script after the block shows the first row that matches in place of the default content;
 	without the script, the default content stays.
 
@@ -40,11 +41,11 @@
 <div class="aether-targeted-content" data-aether-targeted-content>
 	{{ variants scope="variant" }}
 		{{ if variant:browser_plan }}
-			<template data-aether-targeted-content-variant="{{ variant:browser_plan | sanitize }}">
+			{{ aether_targeted_content:variant :plan="variant:browser_plan" }}
 				{{ variant:content scope="block" }}
 					{{ partial src="page_builder/{type}" }}
 				{{ /variant:content }}
-			</template>
+			{{ /aether_targeted_content:variant }}
 		{{ /if }}
 	{{ /variants }}
 	<div data-aether-targeted-content-default>

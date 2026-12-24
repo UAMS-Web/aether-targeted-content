@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Tags;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Statamic\Facades\User;
 use Statamic\Fields\Value;
@@ -14,8 +15,8 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionEvaluator;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 
 /**
- * The Targeted Content block view's helpers: the browser script's address, and the server path
- * for a block whose conditions need the server.
+ * The Targeted Content block view's helpers: the browser script's address and its rows, and the
+ * server path for a block whose conditions need the server.
  */
 class AetherTargetedContent extends Tags
 {
@@ -26,6 +27,32 @@ class AetherTargetedContent extends Tags
     public function scriptSrc(): string
     {
         return asset('vendor/aether-targeted-content/frontend/targeted-content.js');
+    }
+
+    /**
+     * A variant row for the browser: the pair's content, rendered, inside a `template` element
+     * carrying the row's plan, given as `plan`.
+     *
+     * A `template` element's content cannot be escaped, so content that renders `</template`
+     * would close the row early and turn the rest of it into live markup every visitor sees.
+     * Such a row is left out, content and all, as a row without a plan is, and a warning is
+     * logged. Case is ignored, as the browser's parser ignores it.
+     */
+    public function variant(): string
+    {
+        $plan = $this->params->get('plan');
+        if (! \is_string($plan) || $plan === '') {
+            return '';
+        }
+
+        $content = (string) $this->parse();
+        if (stripos($content, '</template') !== false) {
+            Log::warning('Targeted Content left out a variant row whose content renders `</template`, which would close the row early.', ['url' => request()->fullUrl()]);
+
+            return '';
+        }
+
+        return '<template data-aether-targeted-content-variant="'.htmlspecialchars($plan, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">'.$content.'</template>';
     }
 
     /**

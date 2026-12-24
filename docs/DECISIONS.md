@@ -188,3 +188,21 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#32`; the decision is `UAMS-Web/aether-targeted-content#7`, and the browser path `UAMS-Web/aether-targeted-content#31`.
 
+## 2026-12-24: A browser-path row whose content renders `</template` is left out (#35)
+
+**Decision.**
+- The browser path renders each row's content first, in the `aether_targeted_content:variant` tag pair. A row whose output contains `</template`, in any case, is left out, content and all, and a warning naming the page's address is logged. The tag also writes the row's `template` element.
+- The server path is unchanged, since it uses no `template`.
+
+**Why.**
+- A `template` element's content cannot be escaped. A raw end tag closes the row early, and the rest of the row becomes live markup every visitor sees, with any scripts running.
+- No shipped page builder block renders raw HTML, but a site can register one. A warning in the docs alone would leave that leak one block away.
+- The check runs on the rendered HTML, so it covers any block without knowing its fields.
+
+**Rejected.**
+- Documenting only that a raw-HTML block must not be placed in a variant: the failure is a script running on every visitor's page, and nothing would stop an editor.
+- Escaping or rewriting the end tag inside the content, which would change markup the editor wrote and still not cover every way a parser can read it.
+- Refusing an unclosed raw-text element (`textarea`, `plaintext`) that can swallow the end tag. What it swallows stays inside the `template`, hidden, so no row content leaks. It can hide the rest of the page, as such a block would on any page.
+
+**Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
+

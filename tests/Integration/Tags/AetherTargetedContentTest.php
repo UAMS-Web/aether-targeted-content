@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
+use Statamic\Facades\Antlers;
 use Statamic\Fields\Value;
 use Statamic\Fields\Values;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
@@ -150,3 +153,72 @@ it("reads the visitor's country from the configured header", function (?string $
     'from Canada' => ['CA', false],
     'with no header' => [null, false],
 ]);
+
+/**
+ * The messages logged from here on, as they are logged.
+ *
+ * @return ArrayObject<int, MessageLogged>
+ */
+function loggedMessages(): ArrayObject
+{
+    /** @var ArrayObject<int, MessageLogged> $logged */
+    $logged = new ArrayObject;
+    Event::listen(MessageLogged::class, static function (MessageLogged $event) use ($logged): void {
+        $logged[] = $event;
+    });
+
+    return $logged;
+}
+
+/**
+ * The `variant` tag pair around the given content, with the given plan.
+ *
+ * @param  mixed  $plan  The `plan` parameter.
+ * @param  string  $content  The pair's content, as Antlers.
+ */
+function variantTag(mixed $plan, string $content): AetherTargetedContent
+{
+    $tag = new AetherTargetedContent;
+    $tag->setProperties(['parser' => Antlers::parser(), 'content' => $content, 'context' => [], 'params' => ['plan' => $plan]]);
+
+    return $tag;
+}
+
+it("wraps a row's content in a template carrying its plan, escaped for the attribute", function (): void {
+    // Expect the plan's quotes and angle brackets escaped, and the content as rendered
+    expect(variantTag('{"value":"<a> \'b\'"}', '<p>Row</p>')->variant())
+        ->toBe('<template data-aether-targeted-content-variant="{&quot;value&quot;:&quot;&lt;a&gt; &#039;b&#039;&quot;}"><p>Row</p></template>');
+});
+
+it('leaves out a row with no plan', function (mixed $plan): void {
+    // Expect nothing
+    expect(variantTag($plan, '<p>Row</p>')->variant())->toBe('');
+})->with([
+    'no plan' => [null],
+    'an empty plan' => [''],
+    'a plan that is not text' => [['match' => 'all']],
+]);
+
+it('leaves out a row whose content would close its template, and logs it', function (string $content): void {
+    // Watch the log
+    $logged = loggedMessages();
+
+    // Expect nothing for the row, and one warning naming the page
+    expect(variantTag('{"match":"all","conditions":[]}', $content)->variant())->toBe('')
+        ->and(array_map(static fn (MessageLogged $event): array => [$event->level, str_contains($event->message, '</template'), $event->context], $logged->getArrayCopy()))
+        ->toBe([['warning', true, ['url' => 'http://localhost']]]);
+})->with([
+    'an end tag' => ['<p>a</p></template><script>x()</script>'],
+    'an end tag in capitals' => ['</TEMPLATE>'],
+    'an end tag with attributes' => ['</template class="x">'],
+]);
+
+it('keeps a row whose content only mentions a template', function (): void {
+    // Watch the log
+    $logged = loggedMessages();
+
+    // Expect the row kept, and nothing logged
+    expect(variantTag('{"match":"all","conditions":[]}', '<p>&lt;/template&gt; and <code>template</code></p>')->variant())
+        ->toContain('<p>&lt;/template&gt; and <code>template</code></p>')
+        ->and($logged->getArrayCopy())->toBe([]);
+});
