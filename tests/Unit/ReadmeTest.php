@@ -61,6 +61,17 @@ it('requires the package by the name composer.json gives it', function (): void 
     expect(readmeText())->toContain('composer require '.readmeComposerManifest()['name']);
 });
 
+it('names every uams-web package composer.json requires', function (): void {
+    // Read the uams-web packages the add-on requires
+    $packages = array_values(array_filter(array_keys(readmeComposerManifest()['require']), static fn (string $name): bool => str_starts_with($name, 'uams-web/')));
+
+    // Expect at least the page builder, and each one named in the README
+    expect($packages)->toContain('uams-web/aether-page-builder');
+    foreach ($packages as $package) {
+        expect(readmeText())->toContain('`'.$package.'`');
+    }
+});
+
 it('names the namespace composer.json maps to src/ in the development guide', function (): void {
     // Read the single prefix composer.json maps to src/
     /** @var array{autoload: array{psr-4: array<string, string>}} $manifest */
