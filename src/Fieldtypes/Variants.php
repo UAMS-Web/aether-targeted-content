@@ -99,7 +99,7 @@ class Variants extends Replicator
             // Escape `&`, which the view's `sanitize` leaves alone before an entity; a plan that
             // cannot be encoded leaves the row out
             $plan = $plans->row($set);
-            $encoded = $plan === null ? false : json_encode($plan, JSON_HEX_AMP);
+            $encoded = $plan === null ? null : json_encode($plan, JSON_HEX_AMP);
             $augmented['browser_plan'] = \is_string($encoded) ? $encoded : null;
             $rows[$index] = new Values($augmented);
         }
