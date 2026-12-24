@@ -16,7 +16,9 @@
     "dictionaries": ["project-words"],
     "overrides": [
         // A repository name, cited as the source of the decision the comment describes.
-        { "filename": "rector.php", "words": ["uamswp"] }
+        { "filename": "rector.php", "words": ["uamswp"] },
+        // Real browsers' user agents, quoted verbatim as the device classifier's test table: the tokens are the browsers' own.
+        { "filename": "tests/Integration/Conditions/DeviceTest.php", "words": ["Lumia", "MIDP", "Symb", "Mobi", "KFTRWI", "Googlebot"] }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.

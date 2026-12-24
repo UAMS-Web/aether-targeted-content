@@ -135,5 +135,6 @@ it('offers a start and an end date with time', function (): void {
             'start' => ['type' => 'date', 'display' => 'Start', 'instructions' => 'Show from this time on. Leave empty for no start.', 'time_enabled' => true],
             'end' => ['type' => 'date', 'display' => 'End', 'instructions' => 'Show until this time. Leave empty for no end.', 'time_enabled' => true],
         ])
-        ->and($condition->rules())->toBe(['start' => ['nullable', 'date'], 'end' => ['nullable', 'date', 'after_or_equal:{this}.start']]);
+        ->and($condition->rules())->toBe(['start' => ['nullable', 'date'], 'end' => ['nullable', 'date', 'after_or_equal:{this}.start']])
+        ->and($condition->cacheSafe())->toBeTrue();
 });

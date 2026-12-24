@@ -74,6 +74,14 @@ final class DateRange implements Condition
     /**
      * {@inheritDoc}
      */
+    public function cacheSafe(): bool
+    {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public function matches(VisitContext $context, array $settings): bool
     {
         // Read both ends in the site's time zone; an unreadable end does not match

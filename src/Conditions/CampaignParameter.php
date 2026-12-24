@@ -64,6 +64,14 @@ final class CampaignParameter implements Condition
     /**
      * {@inheritDoc}
      */
+    public function cacheSafe(): bool
+    {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public function matches(VisitContext $context, array $settings): bool
     {
         // Both settings must be filled in

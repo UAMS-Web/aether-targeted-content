@@ -9,6 +9,9 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
+use UAMSWeb\Aether\TargetedContent\Conditions\Device;
+use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 
 /**
  * Service provider for the add-on.
@@ -77,6 +80,9 @@ class ServiceProvider extends AddonServiceProvider
     {
         $registry->register(new DateRange);
         $registry->register(new CampaignParameter);
+        $registry->register(new Device);
+        $registry->register(new Referrer);
+        $registry->register(new SignedIn);
     }
 
     /**

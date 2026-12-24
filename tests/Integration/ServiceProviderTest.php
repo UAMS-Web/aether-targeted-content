@@ -8,6 +8,9 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
+use UAMSWeb\Aether\TargetedContent\Conditions\Device;
+use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /**
@@ -88,9 +91,12 @@ it('binds one condition registry and registers the shipped conditions on it at b
     // Resolve the registry twice
     $registry = app(ConditionRegistry::class);
 
-    // Expect the same instance, holding the two shipped conditions in order
+    // Expect the same instance, holding the five shipped conditions in order
     expect(app(ConditionRegistry::class))->toBe($registry)
-        ->and($registry->handles())->toBe(['date_range', 'campaign_parameter'])
+        ->and($registry->handles())->toBe(['date_range', 'campaign_parameter', 'device', 'referrer', 'signed_in'])
         ->and($registry->find('date_range'))->toBeInstanceOf(DateRange::class)
-        ->and($registry->find('campaign_parameter'))->toBeInstanceOf(CampaignParameter::class);
+        ->and($registry->find('campaign_parameter'))->toBeInstanceOf(CampaignParameter::class)
+        ->and($registry->find('device'))->toBeInstanceOf(Device::class)
+        ->and($registry->find('referrer'))->toBeInstanceOf(Referrer::class)
+        ->and($registry->find('signed_in'))->toBeInstanceOf(SignedIn::class);
 });
