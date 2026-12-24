@@ -113,6 +113,14 @@ it('refuses a row whose browser condition says it is not cache-safe', function (
     expect(new BrowserPlan($registry)->row(['match' => 'all', 'conditions' => [storedCondition(Device::HANDLE)]]))->toBeNull();
 });
 
+it('refuses a row whose refused condition follows a turned-off one', function (): void {
+    // Expect the turned-off entry skipped and the refused one after it still read
+    expect(new BrowserPlan(app(ConditionRegistry::class))->row(['match' => 'any', 'conditions' => [
+        ['id' => 'c-1', 'type' => Device::HANDLE, 'enabled' => false, 'devices' => ['phone']],
+        storedCondition('signed_in'),
+    ]]))->toBeNull();
+});
+
 it('refuses a row whose cache-safe browser condition is one the script does not decide', function (): void {
     // Register a site's own browser condition, cache-safe and enabled
     $condition = new FixedBrowserCondition;

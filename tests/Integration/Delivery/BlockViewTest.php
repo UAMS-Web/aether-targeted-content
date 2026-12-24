@@ -151,3 +151,41 @@ it('carries a setting with markup characters to the browser unchanged', function
     // Expect the value exactly as stored
     expect(data_get($plan, 'conditions.0.value'))->toBe($value);
 });
+
+it('plans a row stored without an enabled flag', function (): void {
+    // Store the one row with no `enabled` key, which the replicator reads as turned on
+    $variant = storedVariant('open', 'all', [], [storedText('t-1', 'Open row')]);
+    unset($variant['enabled']);
+    $block = storedTargetedBlock();
+    $block['variants'] = [$variant];
+
+    // Expect its template, carrying its plan
+    expect(renderedPage($block))->toContain('<template data-aether-targeted-content-variant="{&quot;match&quot;:&quot;all&quot;,&quot;conditions&quot;:[]}">');
+});
+
+it('leaves out a row of a set type the block does not define, and still plans the rows after it', function (): void {
+    // Store a row of an unknown set type that would match everyone, then a real row
+    $unknown = storedVariant('stray', 'all', [], [storedText('t-1', 'Stray row')]);
+    $unknown['type'] = 'not_a_variant';
+    $block = storedTargetedBlock();
+    $block['variants'] = [$unknown, storedVariant('real', 'all', [], [storedText('t-2', 'Real row')])];
+    $html = renderedPage($block);
+
+    // Expect only the real row, in a template
+    expect(substr_count($html, '<template'))->toBe(1)
+        ->and($html)->toContain('Real row')
+        ->and($html)->not->toContain('Stray row');
+});
+
+it('leaves out a row whose plan cannot be encoded', function (): void {
+    // Store a campaign value that is not valid UTF-8
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('broken', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => "spring\xB1"]], [storedText('t-1', 'Broken row')]),
+    ];
+    $html = renderedPage($block);
+
+    // Expect no template and none of the row's content
+    expect($html)->not->toContain('<template')
+        ->and($html)->not->toContain('Broken row');
+});

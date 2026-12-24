@@ -87,6 +87,8 @@ final readonly class BrowserPlan
     {
         // Only an enabled, cache-safe browser condition the script decides goes to the browser
         $type = $entry['type'] ?? null;
+        // The handles are non-numeric strings, which PHP compares the same way strictly or not
+        // @pest-mutate-ignore: TrueToFalse
         $condition = \is_string($type) && \in_array($type, self::BROWSER_HANDLES, true) ? $this->registry->find($type) : null;
         if (! $condition instanceof BrowserCondition || ! $condition->cacheSafe()) {
             return null;

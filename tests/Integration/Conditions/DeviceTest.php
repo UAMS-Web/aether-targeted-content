@@ -93,6 +93,11 @@ it('gives the browser the chosen classes it can name, in class order', function 
         ->toBe(['devices' => ['phone', 'desktop']]);
 });
 
+it('gives the browser no class for a chosen value that only loosely equals one', function (): void {
+    // Expect a stored `true`, which loosely equals every class name, to name none
+    expect(new Device()->browserSettings(['devices' => [true]]))->toBe(['devices' => []]);
+});
+
 it('gives the browser no settings when the setting is not a list', function (array $settings): void {
     // Expect null, which the browser reads as never matching
     expect(new Device()->browserSettings(stringKeyed($settings)))->toBeNull();

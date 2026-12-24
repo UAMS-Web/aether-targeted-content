@@ -65,6 +65,9 @@ class Variants extends Replicator
     protected function performAugmentation($values, $shallow)
     {
         $rows = parent::performAugmentation($values, $shallow);
+        // The replicator always returns a list; this guard only narrows its mixed return type for
+        // static analysis, so no test can reach the early return.
+        // @pest-mutate-ignore: RemoveEarlyReturn
         if (! \is_array($rows)) {
             return $rows;
         }
@@ -93,8 +96,11 @@ class Variants extends Replicator
                 }
             }
 
+            // Escape `&`, which the view's `sanitize` leaves alone before an entity; a plan that
+            // cannot be encoded leaves the row out
             $plan = $plans->row($set);
-            $augmented['browser_plan'] = $plan === null ? null : json_encode($plan, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            $encoded = $plan === null ? false : json_encode($plan, JSON_HEX_AMP);
+            $augmented['browser_plan'] = \is_string($encoded) ? $encoded : null;
             $rows[$index] = new Values($augmented);
         }
 
