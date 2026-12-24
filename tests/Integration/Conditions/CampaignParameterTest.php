@@ -66,3 +66,18 @@ it('offers the parameter and value as text, both required', function (): void {
         ->and(Validator::make(['parameter' => 'utm_campaign'], $condition->rules())->passes())->toBeFalse()
         ->and($condition->cacheSafe())->toBeTrue();
 });
+
+it('gives the browser the parameter and the value', function (): void {
+    // Expect both, and nothing else
+    expect(new CampaignParameter()->browserSettings(['parameter' => 'utm_campaign', 'value' => 'spring', 'other' => 'x']))
+        ->toBe(['parameter' => 'utm_campaign', 'value' => 'spring']);
+});
+
+it('gives the browser no settings when either is not filled in', function (array $settings): void {
+    // Expect null, which the browser reads as never matching
+    expect(new CampaignParameter()->browserSettings(stringKeyed($settings)))->toBeNull();
+})->with([
+    'no settings' => [[]],
+    'an empty parameter' => [['parameter' => '', 'value' => 'spring']],
+    'a value that is not text' => [['parameter' => 'utm_campaign', 'value' => ['spring']]],
+]);

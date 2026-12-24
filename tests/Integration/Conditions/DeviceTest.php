@@ -24,39 +24,23 @@ function visitFrom(?string $userAgent): VisitContext
     return new VisitContext([], null, $userAgent, null, CarbonImmutable::parse('2026-03-10 12:00', 'UTC'), []);
 }
 
-it('classifies a user agent as a phone, a tablet, a desktop or nothing', function (?string $userAgent, ?DeviceClass $expected): void {
+it('classifies a user agent as a phone, a tablet, a desktop or nothing', function (?string $userAgent, ?string $expected): void {
     // Expect the class the agent describes
-    expect(DeviceClass::fromUserAgent($userAgent))->toBe($expected);
-})->with([
-    'iPhone Safari' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', DeviceClass::Phone],
-    'iPod touch' => ['Mozilla/5.0 (iPod touch; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1', DeviceClass::Phone],
-    'Android Chrome phone' => ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36', DeviceClass::Phone],
-    'Android Samsung phone' => ['Mozilla/5.0 (Linux; Android 13; SAMSUNG SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/24.0 Chrome/117.0.0.0 Mobile Safari/537.36', DeviceClass::Phone],
-    'Firefox on an Android phone' => ['Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0', DeviceClass::Phone],
-    'Windows Phone' => ['Mozilla/5.0 (Windows Phone 10.0; Android 6.0.1; Microsoft; Lumia 950) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/52.0.2743.116 Mobile Safari/537.36 Edge/15.15063', DeviceClass::Phone],
-    'Opera Mini' => ['Opera/9.80 (J2ME/MIDP; Opera Mini/9.80 (S60; SymbOS; Opera Mobi/23.348; U; en) Presto/2.5.25 Version/10.54', DeviceClass::Phone],
-    'iPad, older iPadOS' => ['Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Mobile/15E148 Safari/604.1', DeviceClass::Tablet],
-    'Android tablet Chrome' => ['Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', DeviceClass::Tablet],
-    'Firefox on an Android tablet' => ['Mozilla/5.0 (Android 14; Tablet; rv:127.0) Gecko/127.0 Firefox/127.0', DeviceClass::Tablet],
-    'Kindle Fire Silk' => ['Mozilla/5.0 (Linux; Android 9; KFTRWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/126.2.1 like Chrome/126.0.6478.71 Safari/537.36', DeviceClass::Tablet],
-    'Windows Chrome' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', DeviceClass::Desktop],
-    'Windows Edge' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.2592.68', DeviceClass::Desktop],
-    'Mac Safari' => ['Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15', DeviceClass::Desktop],
-    'iPad asking for desktop sites' => ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15', DeviceClass::Desktop],
-    'Linux Firefox' => ['Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0', DeviceClass::Desktop],
-    'ChromeOS' => ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', DeviceClass::Desktop],
-    'no agent' => [null, null],
-    'an empty agent' => ['', null],
-    'a blank agent' => ['   ', null],
-    'a command-line client' => ['curl/8.7.1', null],
-    'a crawler that names no device' => ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', null],
-    'a crawler sending a phone agent' => ['Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.126 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', DeviceClass::Phone],
-    'Android TV' => ['Mozilla/5.0 (Linux; Android 9; SHIELD Android TV Build/PPR1.180610.011) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', null],
-    'Fire TV' => ['Mozilla/5.0 (Linux; Android 9; AFTKA Build/PS7633) AppleWebKit/537.36 (KHTML, like Gecko) Silk/126.3.1 like Chrome/126.0.0.0 Safari/537.36', null],
-    'a Tizen smart TV' => ['Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.0 TV Safari/537.36', null],
-    'an LG webOS TV' => ['Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.128 Safari/537.36 WebAppManager', null],
-    'a Chromecast' => ['Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 CrKey/1.56.500000', null],
-]);
+    expect(DeviceClass::fromUserAgent($userAgent)?->value)->toBe($expected);
+})->with(function (): array {
+    // The cases the browser script is tested against too (tests/Js/targeted-content.test.mjs)
+    $cases = json_decode((string) file_get_contents(__DIR__.'/../../Fixtures/user-agents.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    $dataset = [];
+    foreach (is_array($cases) ? $cases : [] as $case) {
+        $name = data_get($case, 'name');
+        if (is_string($name)) {
+            $dataset[$name] = [data_get($case, 'userAgent'), data_get($case, 'class')];
+        }
+    }
+
+    return $dataset;
+});
 
 it('matches a visit from any of the chosen devices', function (): void {
     // Choose phones and tablets
@@ -102,3 +86,22 @@ it('offers the three devices as checkboxes, at least one required, and is cache 
         ->and(Validator::make(['devices' => []], $condition->rules())->passes())->toBeFalse()
         ->and($condition->cacheSafe())->toBeTrue();
 });
+
+it('gives the browser the chosen classes it can name, in class order', function (): void {
+    // Expect only the known classes, each once
+    expect(new Device()->browserSettings(['devices' => ['desktop', 'watch', 3, 'phone', 'phone']]))
+        ->toBe(['devices' => ['phone', 'desktop']]);
+});
+
+it('gives the browser no class for a chosen value that only loosely equals one', function (): void {
+    // Expect a stored `true`, which loosely equals every class name, to name none
+    expect(new Device()->browserSettings(['devices' => [true]]))->toBe(['devices' => []]);
+});
+
+it('gives the browser no settings when the setting is not a list', function (array $settings): void {
+    // Expect null, which the browser reads as never matching
+    expect(new Device()->browserSettings(stringKeyed($settings)))->toBeNull();
+})->with([
+    'no settings' => [[]],
+    'a string' => [['devices' => 'desktop']],
+]);

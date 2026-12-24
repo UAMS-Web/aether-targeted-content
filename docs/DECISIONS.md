@@ -146,3 +146,133 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - A free-text subdivision without its country.
 
 **Companion.** `UAMS-Web/aether-targeted-content#9`.
+
+## 2026-12-24: The block is decided in the browser for the cache-safe conditions, and a row it cannot decide is left out (#31)
+
+**Decision.** Following the hybrid chosen on #7, the browser path is built first.
+- Every row the browser can decide is rendered in a `template` element carrying its plan as JSON, and the default content is rendered as usual. A plain script, published to `public/vendor/aether-targeted-content/frontend/`, loads after each block without `defer` and shows the first matching row.
+- A condition reaches the browser only when its handle is on `BrowserPlan::BROWSER_HANDLES` (`date_range`, `campaign_parameter` and `device`, the ones the script has code for), it implements `BrowserCondition`, whose `browserSettings()` normalizes its settings in PHP (a date range's ends become epoch milliseconds on the site's clock), and it is cache-safe and enabled. A site's own condition is refused even when it implements the interface. `referrer` stays off the list until the project owner decides it.
+- A row carrying any other condition is refused: left out of the page with its content. An unreadable setting becomes a `never` entry, which does not match, as on the server.
+
+**Why.**
+- A `template` element is inert: it is not shown, and its images and scripts do not load until a row is chosen.
+- Normalizing in PHP keeps the script's copy of each condition small, and the device tokens are tested in both languages against one fixture, `tests/Fixtures/user-agents.json`.
+- Leaving a refused row out keeps a condition the browser cannot decide from shipping that row's content to every visitor.
+- A script that runs right after the block, rather than at the end of the page, keeps the default content from showing in most visits.
+
+**Rejected.**
+- Hiding rows with `hidden` or CSS, which loads every row's images.
+- An inline script, which a content security policy without `unsafe-inline` would block.
+- Showing a refused row's content to every visitor, which would ignore the condition the editor chose.
+
+**Companion.** `UAMS-Web/aether-targeted-content#31`; the server path is `UAMS-Web/aether-targeted-content#32`.
+
+## 2026-12-24: A block with a condition that is not cache-safe is picked on the server, in Statamic's uncached region (#32)
+
+**Decision.** Following the hybrid chosen on #7, the server path completes the browser path from #31.
+- A block takes the server path when any row carries an enabled condition whose `cacheSafe()` is `false` (`signed_in`, `region`, or a site's own). The block is then rendered inside Statamic's `nocache` region, and the `aether_targeted_content:pick` tag shows the first row that matches, or the default content. The rest of the page keeps its static cache.
+- On that path the server decides every row, the cache-safe ones included. A row carrying a cache-safe condition the browser has no code for (`referrer`, or a site's own) is refused on both paths, as is a row naming an unknown or turned-off condition.
+- Under full static caching the region is rendered by Statamic's `/!/nocache` request, so the visit's query parameters are read from the page address it carries.
+- Each condition's set in the Control Panel says its path: `(uncached)` or `(not shown yet)` after its name, with instructions; the block's Conditions field states the rule and its cost.
+
+**Why.**
+- #7 decided that a condition needing the server forces an uncached render for that block only.
+- Deciding every row on the server keeps a block's answer from one place, so the browser path's rows never ship on a page whose block also needs the server.
+- `referrer` stays off both paths: whether it goes to the browser is the project owner's open question on #7, and on the server path under full static caching the request's referrer is the page itself.
+- Set names reach the editor in each condition's row without a Control Panel component of the add-on's own.
+
+**Rejected.**
+- Deciding each row on its own path inside one block, which would need the browser and the server to agree on row order across two renders.
+- A per-block badge computed in the Control Panel, which needs a component of the add-on's own; the set names carry the same information per condition.
+- Evaluating `referrer` on the server path, which reads the wrong referrer under full static caching.
+
+**Companion.** `UAMS-Web/aether-targeted-content#32`; the decision is `UAMS-Web/aether-targeted-content#7`, and the browser path `UAMS-Web/aether-targeted-content#31`.
+
+## 2026-12-24: A browser-path row whose content would close its `template` early is left out (#35)
+
+**Decision.**
+- The browser path renders each row's content first, in the `aether_targeted_content:variant` tag pair, which also writes the row's `template` element.
+- Content holding `</template` is parsed by PHP's HTML parser (`Dom\HTMLDocument`) inside a `template` followed by a marker with a random id, so content cannot forge it. The row is left out, content and all, unless the marker directly follows that `template`. A warning names the row's label and the page's path, without the query string.
+- Content holding both `<noscript` and `</template` is left out without parsing.
+- The server path is unchanged, since it uses no `template`.
+
+**Why.**
+- A `template` element's content cannot be escaped. A stray end tag closes the row early, and the rest of the row becomes live markup every visitor sees, with any scripts running.
+- A site can register a raw HTML block, and nothing would stop an editor placing it in a variant.
+- The page builder's own video and form blocks render balanced `template` pairs for Alpine's `x-if`. A plain search for `</template` would leave every such row out, and only a parse tells a balanced pair from an early close, or from a `<template>` hidden in a comment.
+- PHP's parser runs with scripting off, so it reads `noscript` content as markup, while a browser with scripting on reads it as text and can see an end tag the parser here does not.
+- A campaign link's query string can carry a visitor's details, so the log names the path without it.
+
+**Rejected.**
+- Documenting only that a raw HTML block must not be placed in a variant: the failure is a script running on every visitor's page.
+- Refusing any `</template`, which drops rows built from shipped blocks.
+- Escaping or rewriting the end tag inside the content, which changes markup the editor wrote.
+- Refusing content without `</template` that an unclosed raw-text element (`textarea`, `plaintext`) ends inside: what it swallows stays inside the `template`, hidden, so no row content leaks.
+
+**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one. Closed by #41, below.
+
+**Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
+
+## 2026-12-24: A browser-path row holding an uncached region is left out (#41)
+
+**Decision.**
+- When a browser-path row's rendered content holds Statamic's uncached-region placeholder (matched with `NoCacheReplacer::PATTERN`), the `aether_targeted_content:variant` tag leaves the row out, content and all, and logs a warning with the row's label and the page's path.
+- Statamic adds its static cache middleware to every front-end route (`statamic.web`), whatever the strategy, so on a site's pages the region is always deferred and the row always left out. Only on a route without that middleware does the region render in place, and the row is then kept and checked like any other.
+
+**Why.**
+- The region is only a placeholder when the row is checked; Statamic fills it in afterward, so a stray `</template>` in it would reach the page unchecked, the leak #35 closed for every other row.
+- A region filled in for each visit also defeats the browser path's purpose, a row the page cache can hold.
+
+**Rejected.**
+- Documenting only that a block with an uncached region must not be placed in a variant: the failure is a script running on every visitor's page, the reason #35 refused rather than documented.
+- Checking the filled-in content when Statamic replaces the placeholder: that runs in Statamic's response replacer, outside the add-on, for every region on the page.
+- Moving such a block to the server path: a row's blocks do not say whether they use `nocache` until they render, after the path is chosen.
+
+**Residual.**
+- A site's own replacer, registered in `statamic.static_caching.replacers`, also runs after the check; none of Statamic's own carries markup.
+- The left-out row's region is still pushed to Statamic's uncached-region session before the row is dropped. Under full static caching, each visit's `/!/nocache` request renders it and returns its HTML in the JSON, where the script finds no placeholder for it, so nothing reaches the page; it costs one extra render.
+
+**Companion.** `UAMS-Web/aether-targeted-content#41`, a follow-up to `UAMS-Web/aether-targeted-content#35`.
+
+## 2026-12-24: The matching row reaches the visitor through a hybrid, built in the browser first (#7)
+
+**Decision.** Option 3 on #7, the hybrid, chosen by the project owner:
+- Cache-safe conditions (date range, campaign parameter, and device class from a signal safe to cache on) are decided in the visitor's browser, so the page keeps its static cache.
+- Conditions that need the server (signed-in state, role, region) put that block alone on an uncached render.
+- Row content may never be private, because the browser path ships every row it can decide to every visitor.
+
+**Why.**
+- A statically cached page is the same HTML for every visitor, so a choice made on the server would be frozen into the cache for the first visitor's match.
+- The common case, the cache-safe conditions, keeps static caching, and the server path is paid for only by a block whose editor chose a condition that needs it.
+
+**Rejected.**
+- Server-side for every block, which gives up static caching wherever the block is used.
+- Client-side only, which cannot decide role or region.
+
+**Residual.** The cost of the uncached path on a given site is not measured, and the cache-safe list may need to grow once editors choose conditions.
+
+**Companion.** `UAMS-Web/aether-targeted-content#7`; built by `UAMS-Web/aether-targeted-content#31` (the browser path) and `UAMS-Web/aether-targeted-content#32` (the server path).
+
+## 2026-12-24: A row left out for a missing condition is logged at most once an hour (#43)
+
+**Decision.**
+- When a variant row names a condition, left on in the row, that the registry does not hold (no class registered under the handle, or the handle on `aether-targeted-content.conditions.disabled`), a warning names the handle and the page's path, without the query string.
+- "Once" means at most once an hour for each handle: `MissingConditions` writes a key for the handle with the application cache's `add()`, which only the first caller in the hour wins, and an instance scoped to the request remembers the handles it has seen, so a page with many rows reads the cache once for each.
+- On Statamic's `nocache` request, which renders a server-path block under full static caching, the path is read from the page address the request carries, as the tag reads the visit's query parameters.
+- The check runs in the `Variants` fieldtype's augmentation, where both paths' plans are built, so it covers both.
+
+**Why.**
+- Both paths already left such a row out silently, so a row that vanished after a condition was removed from the configuration left no trace.
+- A server-path block is rendered again on every visit, inside Statamic's uncached region, under half and full static caching alike, so a limit held only for the request would log the handle for every visitor.
+
+**Rejected.**
+- Once per request, which on a server-path block is once per visit (found in review, before merge).
+- Once per render of each row, which repeats the line for every row and block naming the handle.
+- Once per process, held in a static property, which on a long-running worker logs a handle once for its whole life and never again.
+- Logging from `BrowserPlan` and `ServerPlan`, which cannot tell a missing condition from one the path cannot decide (`referrer`) without a second registry lookup in each.
+
+**Residual.**
+- A render outside a visit (Live Preview, a search index build, a console command) logs that request's path.
+- A row left out for another reason (an unreadable `match`, a set type without fields) is not logged; this covers missing conditions only.
+
+**Companion.** `UAMS-Web/aether-targeted-content#43`, spun off from `UAMS-Web/aether-targeted-content#10`.

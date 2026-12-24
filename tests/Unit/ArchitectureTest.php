@@ -72,6 +72,10 @@ arch('the conditions make no network call and look up no address')
     ->expect('UAMSWeb\\Aether\\TargetedContent\\Conditions')
     ->not->toUse(NETWORK_CALLS);
 
+arch('the browser plans make no network call and look up no address')
+    ->expect('UAMSWeb\\Aether\\TargetedContent\\Delivery')
+    ->not->toUse(NETWORK_CALLS);
+
 // Control for the network rule: the matcher sees an address lookup where one is made
 arch('the network check sees an address lookup where one is made')
     ->expect(ArchViolation::class)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\TargetedContent;
 
+use Illuminate\Support\Facades\View;
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
@@ -13,6 +14,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
 use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
+use UAMSWeb\Aether\TargetedContent\Delivery\MissingConditions;
 
 /**
  * Service provider for the add-on.
@@ -52,12 +54,16 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * Bind the condition registry, one per application, so every caller reads the same conditions.
+     * Bind the condition registry, one per application, so every caller reads the same conditions,
+     * and the log of missing conditions, one per request.
      */
     #[\Override]
     public function register(): void
     {
         $this->app->singleton(ConditionRegistry::class);
+
+        // One log of missing conditions per request, so each handle is logged once in it
+        $this->app->scoped(MissingConditions::class);
     }
 
     /**
@@ -70,6 +76,28 @@ class ServiceProvider extends AddonServiceProvider
 
         // Offer the block in the page builder
         self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
+
+        // Add the block's view as the last place a view is looked for, so a host copy of it wins
+        View::addLocation(__DIR__.'/../resources/views');
+    }
+
+    /**
+     * Publish the browser script that shows the matching row to
+     * `public/vendor/aether-targeted-content/frontend` (`php please install` does).
+     *
+     * The origin starts at this package's directory, because a relative one resolves against
+     * the host's. It is set here rather than in the property's default, so that a test covers it.
+     *
+     * @return $this
+     */
+    #[\Override]
+    protected function bootPublishables()
+    {
+        $this->publishables = [__DIR__.'/../resources/frontend' => 'frontend'];
+
+        parent::bootPublishables();
+
+        return $this;
     }
 
     /**
