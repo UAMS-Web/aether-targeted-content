@@ -73,15 +73,49 @@ it('logs each handle once in a request, however many rows name it', function ():
     expect(array_column($warnings->getArrayCopy(), 1))->toBe(['weekday', 'moon_phase']);
 });
 
-it('logs the handle again in the next request', function (): void {
+it('keeps a logged handle quiet in later requests for an hour, then logs it again', function (): void {
     $warnings = missingWarnings();
     app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
 
-    // Clear the scoped instances, as the framework does between requests
+    // Clear the scoped instances, as the framework does between requests, just inside the hour
     app()->forgetScopedInstances();
+    $this->travel(MissingConditions::QUIET_SECONDS - 1)->seconds();
+    app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
+    $quiet = count($warnings);
+
+    // And again once the hour is up
+    app()->forgetScopedInstances();
+    $this->travel(2)->seconds();
     app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
 
-    expect(array_column($warnings->getArrayCopy(), 1))->toBe(['weekday', 'weekday']);
+    expect($quiet)->toBe(1)
+        ->and(array_column($warnings->getArrayCopy(), 1))->toBe(['weekday', 'weekday']);
+});
+
+it("logs the page's path for Statamic's uncached-region request", function (string $url, string $path): void {
+    $warnings = missingWarnings();
+
+    // Post the uncached-region request as the page's script does under full static caching
+    $request = Request::create('/!/nocache', 'POST', ['url' => $url]);
+    $route = app('router')->getRoutes()->getByName('statamic.nocache');
+    $request->setRouteResolver(static fn () => $route);
+    app()->instance('request', $request);
+    app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
+
+    expect($warnings->getArrayCopy())->toBe([['warning', 'weekday', $path]]);
+})->with([
+    'a page' => ['http://localhost/campaigns/monday/?email=someone%40example.test', 'campaigns/monday'],
+    'the home page' => ['http://localhost/?utm_campaign=spring', '/'],
+]);
+
+it('reads the path from the request itself on any other route', function (): void {
+    $warnings = missingWarnings();
+
+    // Post a page address on a request that is not Statamic's uncached-region route
+    app()->instance('request', Request::create('/contact', 'POST', ['url' => 'http://localhost/elsewhere']));
+    app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
+
+    expect($warnings->getArrayCopy())->toBe([['warning', 'weekday', 'contact']]);
 });
 
 it('logs nothing for a registered condition, one turned off on the row, or an unreadable entry', function (array $variant): void {

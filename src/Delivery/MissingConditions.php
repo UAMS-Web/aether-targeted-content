@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\TargetedContent\Delivery;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
@@ -13,14 +14,22 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
  *
  * Both delivery paths refuse such a row, so it disappears from the page without a trace. A
  * condition is missing when no class is registered under its handle, as after a site removes
- * one, or when the `aether-targeted-content.conditions.disabled` config list turns it off. Each
- * missing handle is logged once per request (the container holds one instance for each), with
- * the page's path and no visitor data, however many rows or blocks on the page name it.
+ * one, or when the `aether-targeted-content.conditions.disabled` config list turns it off.
+ *
+ * Each missing handle is logged at most once an hour, with the page's path and no visitor data.
+ * A block on the server path is rendered again for every visit, in Statamic's uncached region,
+ * so the hour is held in the application's cache, and an instance (one per request) also
+ * remembers the handles it has seen so a page with many rows reads the cache once for each.
  */
 final class MissingConditions
 {
     /**
-     * The handles already logged in this request.
+     * How long, in seconds, a logged handle stays quiet.
+     */
+    public const int QUIET_SECONDS = 3600;
+
+    /**
+     * The handles already seen in this request.
      *
      * @var array<string, true>
      */
@@ -56,12 +65,33 @@ final class MissingConditions
                 continue;
             }
 
-            // Log it once, naming the handle and the page's path without the query string
+            // Log it unless it was logged within the hour, naming the handle and the page's path
             $this->logged[$type] = true;
-            Log::warning('Targeted Content left out a variant row naming a condition that is not registered or is turned off.', [
-                'condition' => $type,
-                'path' => request()->path(),
-            ]);
+            if (Cache::add('aether-targeted-content.missing-condition.'.sha1($type), true, self::QUIET_SECONDS)) {
+                Log::warning('Targeted Content left out a variant row naming a condition that is not registered or is turned off.', [
+                    'condition' => $type,
+                    'path' => self::pagePath(),
+                ]);
+            }
         }
+    }
+
+    /**
+     * The page's path, without its query string, as Laravel's `Request::path()` gives it.
+     *
+     * Under full static caching a server-path block is rendered by Statamic's `nocache` request,
+     * which carries the page's address in its body, so the path is read from that address.
+     */
+    private static function pagePath(): string
+    {
+        $request = request();
+        $url = $request->routeIs('statamic.nocache') ? $request->input('url') : null;
+        if (! \is_string($url)) {
+            return $request->path();
+        }
+
+        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+
+        return $path === '' ? '/' : $path;
     }
 }

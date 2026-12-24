@@ -45,7 +45,7 @@ Two settings keep the block out of the page builder's picker. Either one is enou
 - `aether-targeted-content.register_block` set to `false` leaves the block unregistered.
 - The page builder's `aether-page-builder.blocks.disabled` list naming `uamsweb_block_targeted_content` hides the registered block.
 
-`aether-targeted-content.conditions.disabled` lists conditions to turn off by handle. A row naming a condition that is turned off, or no longer registered, is left out of the page, and the log names the condition once per request. A site adds a condition of its own by registering it from a service provider's `boot()`:
+`aether-targeted-content.conditions.disabled` lists conditions to turn off by handle. A row naming a condition that is turned off, or no longer registered, is left out of the page, and the log names the condition, at most once an hour for each condition. A site adds a condition of its own by registering it from a service provider's `boot()`:
 
 ```php
 app(\UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry::class)->register(new MyCondition);
