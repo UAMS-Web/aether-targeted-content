@@ -246,3 +246,16 @@ it('keeps a row whose content stays inside its template', function (string $cont
     'an end tag in a comment' => ['<p>a</p><!-- </template> -->'],
     'a noscript without an end tag' => ['<noscript><p>a</p></noscript>'],
 ]);
+
+it('leaves out a row holding an uncached region, and logs the row', function (): void {
+    // Watch the log
+    $logged = loggedMessages();
+
+    // Render a row whose content holds an uncached region's placeholder, as Statamic leaves it under static caching
+    $html = variantTag('{"match":"all","conditions":[]}', '<p>a</p><span class="nocache" data-nocache="abc123">NOCACHE_PLACEHOLDER</span>', 'Spring')->variant();
+
+    // Expect nothing for the row, and one warning naming it
+    expect($html)->toBe('')
+        ->and(array_map(static fn (MessageLogged $event): array => [$event->level, str_contains($event->message, 'uncached region'), $event->context['row'] ?? null], $logged->getArrayCopy()))
+        ->toBe([['warning', true, 'Spring']]);
+});

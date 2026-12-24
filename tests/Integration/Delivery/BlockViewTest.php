@@ -29,11 +29,15 @@ use UAMSWeb\Aether\TargetedContent\ServiceProvider;
  */
 const VIEW_FIXTURE_BLOCK = 'uamsweb_block_fixture_text';
 
+/** A stand-in block that renders its heading in an uncached region. */
+const VIEW_FIXTURE_UNCACHED_BLOCK = 'uamsweb_block_fixture_uncached';
+
 beforeEach(function (): void {
     // Register the page builder's fieldtype and a stand-in block with a view of its own
     PageBuilder::register();
     Fieldset::addNamespace('targeted-fixtures', __DIR__.'/../../Fixtures/fieldsets');
     app(BlockRegistry::class)->registerBlock(VIEW_FIXTURE_BLOCK, 'targeted-fixtures::fixture_text', ['display' => 'Fixture text', 'group' => 'text']);
+    app(BlockRegistry::class)->registerBlock(VIEW_FIXTURE_UNCACHED_BLOCK, 'targeted-fixtures::fixture_text', ['display' => 'Fixture uncached text', 'group' => 'text']);
     View::addLocation(__DIR__.'/../../Fixtures/views');
 });
 
@@ -373,4 +377,56 @@ it('keeps a row whose blocks use balanced templates, as Alpine does', function (
         ->and($rows->item(0)?->getAttribute('data-aether-targeted-content-variant'))->not->toBe('')
         ->and($rows->item(0)?->textContent)->toContain('Poster')
         ->and($rows->item(0)?->textContent)->toContain('Player');
+});
+
+it('leaves out a row holding an uncached region under static caching, whose filled-in content is never checked', function (): void {
+    // Store a browser-path row whose block renders a raw end tag inside an uncached region
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('uncached', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [
+            ['id' => 't-1', 'type' => VIEW_FIXTURE_UNCACHED_BLOCK, 'enabled' => true, 'heading' => 'Filled</template><script>leaked()</script>'],
+        ]),
+        storedVariant('phones', 'any', [['id' => 'c-2', 'type' => 'device', 'enabled' => true, 'devices' => ['phone']]], [storedText('t-2', 'On the go')]),
+    ];
+
+    // Cache a route that renders it, as a site's page under half static caching
+    config(['statamic.static_caching.strategy' => 'half']);
+    $route = Route::get('/targeted-uncached-row', static fn (): string => renderedPage($block))->middleware(StaticCache::class);
+    $routes = new RouteCollection;
+    $routes->add($route);
+    foreach (app('router')->getRoutes()->getRoutes() as $existing) {
+        if ($existing !== $route) {
+            $routes->add($existing);
+        }
+    }
+
+    app('router')->setRoutes($routes);
+
+    // Watch the log, and visit
+    $rows = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$rows): void {
+        $rows[] = [$event->context['row'] ?? null, str_contains($event->message, 'uncached region')];
+    });
+    $html = (string) test()->get('/targeted-uncached-row')->getContent();
+
+    // Expect the row gone with its region, named in the log, and the next row and the default content kept
+    expect($rows)->toBe([['uncached', true]])
+        ->and($html)->not->toContain('leaked()')
+        ->and($html)->not->toContain('fixture-uncached')
+        ->and(substr_count($html, '<template'))->toBe(1)
+        ->and($html)->toContain('<p class="fixture-text">On the go</p>')
+        ->and($html)->toContain('<p class="fixture-text">Welcome</p>');
+});
+
+it('keeps a row whose uncached region renders in place, when no static cache is used, and checks it there', function (): void {
+    // Store a browser-path row whose uncached region renders safe text, with no static cache on the route
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('inline', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [
+            ['id' => 't-1', 'type' => VIEW_FIXTURE_UNCACHED_BLOCK, 'enabled' => true, 'heading' => 'Rendered in place'],
+        ]),
+    ];
+
+    // Expect the row kept, its region rendered inside the template
+    expect(renderedPage($block))->toMatch('/<template data-aether-targeted-content-variant="[^"]*">\s*<p class="fixture-uncached">Rendered in place<\/p>\s*<\/template>/');
 });

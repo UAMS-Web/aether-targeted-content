@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Statamic\Facades\User;
 use Statamic\Fields\Value;
+use Statamic\StaticCaching\Replacers\NoCacheReplacer;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\TargetedContent\Conditions\Combinator;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionEvaluator;
@@ -39,6 +40,10 @@ class AetherTargetedContent extends Tags
      * out, content and all, as a row without a plan is, and a warning is logged with the row's
      * `label` and the page's path. A balanced `template` inside the content, as Alpine's
      * `x-if` uses, is kept.
+     *
+     * A row holding an uncached region (`nocache`) is left out too: under static caching the
+     * region is a placeholder here, filled in for each visit after this check, so its content
+     * cannot be read.
      */
     public function variant(): string
     {
@@ -48,17 +53,33 @@ class AetherTargetedContent extends Tags
         }
 
         $content = (string) $this->parse();
+        if (preg_match(NoCacheReplacer::PATTERN, $content) === 1) {
+            $this->leaveOut('Targeted Content left out a variant row holding an uncached region, whose content is filled in after the row is checked.');
+
+            return '';
+        }
+
         if (! self::staysInside($content)) {
-            $label = $this->params->get('label');
-            Log::warning('Targeted Content left out a variant row whose content would close its `template` early.', [
-                'row' => \is_string($label) ? $label : null,
-                'path' => request()->path(),
-            ]);
+            $this->leaveOut('Targeted Content left out a variant row whose content would close its `template` early.');
 
             return '';
         }
 
         return '<template data-aether-targeted-content-variant="'.htmlspecialchars($plan, ENT_QUOTES, 'UTF-8').'">'.$content.'</template>';
+    }
+
+    /**
+     * Log that a variant row was left out, with the row's `label` and the page's path.
+     *
+     * @param  string  $message  Why the row was left out.
+     */
+    private function leaveOut(string $message): void
+    {
+        $label = $this->params->get('label');
+        Log::warning($message, [
+            'row' => \is_string($label) ? $label : null,
+            'path' => request()->path(),
+        ]);
     }
 
     /**

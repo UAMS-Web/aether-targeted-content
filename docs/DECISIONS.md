@@ -209,6 +209,25 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Escaping or rewriting the end tag inside the content, which changes markup the editor wrote.
 - Refusing content without `</template` that an unclosed raw-text element (`textarea`, `plaintext`) ends inside: what it swallows stays inside the `template`, hidden, so no row content leaks.
 
-**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one.
+**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one. Closed by #41, below.
 
 **Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
+
+## 2026-12-24: A browser-path row holding an uncached region is left out under static caching (#41)
+
+**Decision.**
+- When a browser-path row's rendered content holds Statamic's uncached-region placeholder (matched with `NoCacheReplacer::PATTERN`), the `aether_targeted_content:variant` tag leaves the row out, content and all, and logs a warning with the row's label and the page's path.
+- With no static cache on the route, Statamic renders the region in place, so the row is kept and checked like any other.
+
+**Why.**
+- Under static caching the region is only a placeholder when the row is checked; Statamic fills it in for each visit afterward, so a stray `</template>` in it would reach the page unchecked, the leak #35 closed for every other row.
+- A region filled in for each visit also defeats the browser path's purpose, a row the page cache can hold.
+
+**Rejected.**
+- Documenting only that a block with an uncached region must not be placed in a variant: the failure is a script running on every visitor's page, the reason #35 refused rather than documented.
+- Checking the filled-in content when Statamic replaces the placeholder: that runs in Statamic's response replacer, outside the add-on, for every region on the page.
+- Moving such a block to the server path: a row's blocks do not say whether they use `nocache` until they render, after the path is chosen.
+
+**Residual.** None known: a site's block that uses `nocache` inside a variant is now refused rather than unchecked.
+
+**Companion.** `UAMS-Web/aether-targeted-content#41`, a follow-up to `UAMS-Web/aether-targeted-content#35`.

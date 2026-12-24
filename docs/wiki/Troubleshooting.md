@@ -65,12 +65,13 @@ No visitor ever sees a variant, even one whose conditions they meet, and the bro
 
 A variant never shows, and its content is not in the page source.
 
-**Cause:** either of two:
+**Cause:** one of three:
 
 - The variant carries a condition neither path decides: `referrer`, or a cache-safe condition the site registered. Such a row is left out of the page, content and all. Its condition's name ends in `(not shown yet)` in the Control Panel.
 - On the browser path, the variant's content would close its `template` early, as a stray `</template>` from a raw HTML or embed block does. Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row whose content would close its `template` early", naming the row's label and the page's path. A `noscript` in content that also holds `</template` has the same effect.
+- On the browser path under static caching, one of the variant's blocks renders an uncached region (`nocache`). Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row holding an uncached region, whose content is filled in after the row is checked", naming the row's label and the page's path.
 
-**Fix:** remove that condition from the variant, or remove the stray `</template>` (or the `noscript`) from its content. See [Delivery](Reference.md#delivery).
+**Fix:** remove that condition from the variant, remove the stray `</template>` (or the `noscript`) from its content, or replace the block that uses `nocache`. See [Delivery](Reference.md#delivery).
 
 ## A block appears late, or not at all, under full static caching
 
