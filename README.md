@@ -31,6 +31,10 @@ Two settings keep the block out of the page builder's picker. Either one is enou
 - `aether-targeted-content.register_block` set to `false` leaves the block unregistered.
 - The page builder's `aether-page-builder.blocks.disabled` list naming `uamsweb_block_targeted_content` hides the registered block.
 
+## License
+
+MIT. See [`LICENSE`](LICENSE).
+
 ## Development
 
 - [Development guide](docs/DEVELOPMENT.md): the host application the add-on is exercised in, and the commands to run.

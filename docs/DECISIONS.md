@@ -65,3 +65,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A family level such as `UAMSWeb\Aether\PageBuilder\TargetedContent`: no other package shares it, and a level can be added only by a rename. Copying a license from an existing add-on: legal has not decided which license applies.
 
 **Companion.** `UAMS-Web/aether-targeted-content#1`.
+
+## 2026-12-23: The add-on is MIT licensed, ahead of UAMS legal's decision (#21)
+
+**Decision.** `aether-targeted-content` is MIT licensed: a `LICENSE` file with the MIT text, copyright 2026 UAMS Web Services (the `authors` entry in `composer.json`), and `"license": "MIT"` in `composer.json`. The README's License section names it and links the file, and `tests/Unit/ReadmeTest.php` and `tests/Unit/SubmissionReadinessTest.php` pin both. This supersedes the "no license yet" part of the entry that started the repository.
+
+**Why.** Josh ruled on 2026-12-23 that the Aether add-ons are MIT licensed, and a public package needs a declared license. The file can change if UAMS legal decides otherwise in `UAMS-Web/uams-statamic#261`, which no longer gates this.
+
+**Rejected.** Waiting for UAMS legal before declaring a license.
+
+**Companion.** `UAMS-Web/aether-targeted-content#21`.
