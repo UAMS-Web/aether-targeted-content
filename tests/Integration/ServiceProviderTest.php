@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Statamic\Facades\Addon;
+use Statamic\Facades\Fieldset;
+use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /**
@@ -22,4 +24,59 @@ it('publishes its config file under the tag the README names', function (): void
     // Expect the package config to publish to the app's config directory
     expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/aether-targeted-content.php')])
         ->and(array_values($paths))->toBe([config_path('aether-targeted-content.php')]);
+});
+
+it('registers the block on the page builder registry when the application boots', function (): void {
+    // Expect the booted add-on to have registered the block on the registry the page builder binds
+    expect(app(BlockRegistry::class)->handles(BlockRegistry::BLOCK))->toContain('uamsweb_block_targeted_content');
+});
+
+it('registers the block in the Interactive group with its picker options and fieldset', function (): void {
+    // Register on a fresh registry
+    $registry = new BlockRegistry;
+    ServiceProvider::registerWithPageBuilder($registry);
+
+    /** @var array<string, array{sets: array<string, array<string, mixed>>}> $groups */
+    $groups = $registry->grouped(BlockRegistry::BLOCK);
+
+    // Expect the one block, listed under the options the picker shows, importing this add-on's fieldset
+    expect($registry->handles(BlockRegistry::BLOCK))->toBe(['uamsweb_block_targeted_content'])
+        ->and($groups['interactive']['sets']['uamsweb_block_targeted_content'])
+        ->toMatchArray(['display' => 'Targeted Content', 'instructions' => 'Content that changes depending on display conditions', 'icon' => 'target-aim'])
+        ->and($groups['interactive']['sets']['uamsweb_block_targeted_content']['fields'])->toBe([['import' => 'aether-targeted-content::uamsweb_block_targeted_content']]);
+});
+
+it('serves the block fieldset under the handle the registration imports', function (): void {
+    // Expect the fieldset to resolve from this add-on's namespace
+    expect(Fieldset::find('aether-targeted-content::uamsweb_block_targeted_content'))->not->toBeNull();
+});
+
+it('offers the block until the page builder blocks.disabled list names it', function (): void {
+    // Read the blocks the picker offers, before and after the page builder's list names the handle
+    $offered = static function (): array {
+        /** @var array<string, array{sets: array<string, mixed>}> $groups */
+        $groups = app(BlockRegistry::class)->grouped(BlockRegistry::BLOCK);
+
+        return array_merge(...array_values(array_map(static fn (array $group): array => array_keys($group['sets']), $groups)));
+    };
+    $before = $offered();
+    config()->set('aether-page-builder.blocks.disabled', ['uamsweb_block_targeted_content']);
+
+    // Expect the block offered without the entry and absent with it
+    expect($before)->toContain('uamsweb_block_targeted_content')
+        ->and($offered())->not->toContain('uamsweb_block_targeted_content');
+});
+
+it('registers the block by default and leaves it unregistered when register_block is false', function (): void {
+    // Register on fresh registries with the setting at its default, then turned off
+    $default = new BlockRegistry;
+    ServiceProvider::registerWithPageBuilder($default);
+    config()->set('aether-targeted-content.register_block', false);
+    $off = new BlockRegistry;
+    ServiceProvider::registerWithPageBuilder($off);
+
+    // Expect the shipped default on, the block registered under it, and nothing registered once it is off
+    expect(require __DIR__.'/../../config/aether-targeted-content.php')->toBe(['register_block' => true])
+        ->and($default->handles(BlockRegistry::BLOCK))->toBe(['uamsweb_block_targeted_content'])
+        ->and($off->handles(BlockRegistry::BLOCK))->toBe([]);
 });

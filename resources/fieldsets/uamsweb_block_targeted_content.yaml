@@ -1,0 +1,4 @@
+# The Targeted Content block's fields. A placeholder for now: the condition rows and the
+# content each row shows are added by later tickets, so the block offers no field yet.
+title: 'UAMSWeb Block, Targeted Content'
+fields: []
