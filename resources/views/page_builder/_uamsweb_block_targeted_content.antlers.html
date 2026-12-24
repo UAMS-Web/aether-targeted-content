@@ -15,7 +15,7 @@
 	`data-aether-targeted-content-variant` attribute holds the row's plan, the JSON written by
 	the `aether_targeted_content_variants` fieldtype as `browser_plan`. A row whose plan is empty
 	carries a condition the browser cannot decide, so it is left out with its content, and so
-	is a row whose content renders `</template`, which would close its `template` early. The
+	is a row whose content would close its `template` early. The
 	script after the block shows the first row that matches in place of the default content;
 	without the script, the default content stays.
 
@@ -41,7 +41,7 @@
 <div class="aether-targeted-content" data-aether-targeted-content>
 	{{ variants scope="variant" }}
 		{{ if variant:browser_plan }}
-			{{ aether_targeted_content:variant :plan="variant:browser_plan" }}
+			{{ aether_targeted_content:variant :plan="variant:browser_plan" :label="variant:label" }}
 				{{ variant:content scope="block" }}
 					{{ partial src="page_builder/{type}" }}
 				{{ /variant:content }}

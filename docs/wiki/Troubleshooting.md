@@ -68,9 +68,9 @@ A variant never shows, and its content is not in the page source.
 **Cause:** either of two:
 
 - The variant carries a condition neither path decides: `referrer`, or a cache-safe condition the site registered. Such a row is left out of the page, content and all. Its condition's name ends in `(not shown yet)` in the Control Panel.
-- On the browser path, the variant's content renders `</template`, as a raw HTML or embed block can. Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row whose content renders `</template`", with the page's address.
+- On the browser path, the variant's content would close its `template` early, as a stray `</template>` from a raw HTML or embed block does. Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row whose content would close its `template` early", naming the row's label and the page's path. A `noscript` in content that also holds `</template` has the same effect.
 
-**Fix:** remove that condition from the variant, or remove the `</template` from its content. See [Delivery](Reference.md#delivery).
+**Fix:** remove that condition from the variant, or remove the stray `</template>` (or the `noscript`) from its content. See [Delivery](Reference.md#delivery).
 
 ## A block appears late, or not at all, under full static caching
 

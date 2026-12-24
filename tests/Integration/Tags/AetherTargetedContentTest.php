@@ -171,23 +171,24 @@ function loggedMessages(): ArrayObject
 }
 
 /**
- * The `variant` tag pair around the given content, with the given plan.
+ * The `variant` tag pair around the given content, with the given plan and label.
  *
  * @param  mixed  $plan  The `plan` parameter.
  * @param  string  $content  The pair's content, as Antlers.
+ * @param  mixed  $label  The `label` parameter.
  */
-function variantTag(mixed $plan, string $content): AetherTargetedContent
+function variantTag(mixed $plan, string $content, mixed $label = null): AetherTargetedContent
 {
     $tag = new AetherTargetedContent;
-    $tag->setProperties(['parser' => Antlers::parser(), 'content' => $content, 'context' => [], 'params' => ['plan' => $plan]]);
+    $tag->setProperties(['parser' => Antlers::parser(), 'content' => $content, 'context' => [], 'params' => ['plan' => $plan, 'label' => $label]]);
 
     return $tag;
 }
 
 it("wraps a row's content in a template carrying its plan, escaped for the attribute", function (): void {
-    // Expect the plan's quotes and angle brackets escaped, and the content as rendered
-    expect(variantTag('{"value":"<a> \'b\'"}', '<p>Row</p>')->variant())
-        ->toBe('<template data-aether-targeted-content-variant="{&quot;value&quot;:&quot;&lt;a&gt; &#039;b&#039;&quot;}"><p>Row</p></template>');
+    // Expect the plan's quotes, ampersands and angle brackets escaped, and the content as rendered
+    expect(variantTag('{"value":"<a> \'b\' & c"}', '<p>Row</p>')->variant())
+        ->toBe('<template data-aether-targeted-content-variant="{&quot;value&quot;:&quot;&lt;a&gt; &#039;b&#039; &amp; c&quot;}"><p>Row</p></template>');
 });
 
 it('leaves out a row with no plan', function (mixed $plan): void {
@@ -199,26 +200,46 @@ it('leaves out a row with no plan', function (mixed $plan): void {
     'a plan that is not text' => [['match' => 'all']],
 ]);
 
-it('leaves out a row whose content would close its template, and logs it', function (string $content): void {
-    // Watch the log
+it('leaves out a row whose content would close its template, and logs the row and the page', function (string $content): void {
+    // Visit a page with a query string, and watch the log
+    app()->instance('request', Request::create('/offers/spring?email=someone%40example.test'));
     $logged = loggedMessages();
 
-    // Expect nothing for the row, and one warning naming the page
-    expect(variantTag('{"match":"all","conditions":[]}', $content)->variant())->toBe('')
-        ->and(array_map(static fn (MessageLogged $event): array => [$event->level, str_contains($event->message, '</template'), $event->context], $logged->getArrayCopy()))
-        ->toBe([['warning', true, ['url' => 'http://localhost']]]);
+    // Expect nothing for the row, and one warning naming the row and the path, without the query
+    expect(variantTag('{"match":"all","conditions":[]}', $content, 'Spring')->variant())->toBe('')
+        ->and(array_map(static fn (MessageLogged $event): array => [$event->level, str_contains($event->message, '`template`'), $event->context], $logged->getArrayCopy()))
+        ->toBe([['warning', true, ['row' => 'Spring', 'path' => 'offers/spring']]]);
 })->with([
     'an end tag' => ['<p>a</p></template><script>x()</script>'],
-    'an end tag in capitals' => ['</TEMPLATE>'],
-    'an end tag with attributes' => ['</template class="x">'],
+    'an end tag in capitals' => ['<p>a</p></TEMPLATE><script>x()</script>'],
+    'an end tag with attributes' => ['<p>a</p></template class="x"><script>x()</script>'],
+    'an end tag after a comment that opens a template' => ['<!--<template>--></template><script>x()</script>'],
+    'an extra end tag after a balanced template' => ['<template><p>a</p></template></template><p>b</p>'],
+    'an end tag that only text follows' => ['</template>leaked'],
+    'an end tag a noscript hides from the parser here' => ['<noscript><p title="</noscript></template><script>x()</script>">'],
 ]);
 
-it('keeps a row whose content only mentions a template', function (): void {
+it('logs no row name for a row without a label', function (): void {
     // Watch the log
     $logged = loggedMessages();
 
-    // Expect the row kept, and nothing logged
-    expect(variantTag('{"match":"all","conditions":[]}', '<p>&lt;/template&gt; and <code>template</code></p>')->variant())
-        ->toContain('<p>&lt;/template&gt; and <code>template</code></p>')
-        ->and($logged->getArrayCopy())->toBe([]);
+    variantTag('{"match":"all","conditions":[]}', '</template>leaked', ['not', 'text'])->variant();
+
+    // Expect the row named as absent
+    expect(array_map(static fn (MessageLogged $event): array => $event->context, $logged->getArrayCopy()))->toBe([['row' => null, 'path' => '/']]);
 });
+
+it('keeps a row whose content stays inside its template', function (string $content): void {
+    // Watch the log
+    $logged = loggedMessages();
+
+    // Expect the row kept, content and all, and nothing logged
+    expect(variantTag('{"match":"all","conditions":[]}', $content)->variant())
+        ->toBe('<template data-aether-targeted-content-variant="{&quot;match&quot;:&quot;all&quot;,&quot;conditions&quot;:[]}">'.$content.'</template>')
+        ->and($logged->getArrayCopy())->toBe([]);
+})->with([
+    'a mention of a template' => ['<p>&lt;/template&gt; and <code>template</code></p>'],
+    'balanced templates, as Alpine uses' => ['<div x-data="{ loaded: false }"><template x-if="!loaded"><p>a</p></template><template X-IF="loaded"><p>b</p></TEMPLATE></div>'],
+    'an end tag in a comment' => ['<p>a</p><!-- </template> -->'],
+    'a noscript without an end tag' => ['<noscript><p>a</p></noscript>'],
+]);
