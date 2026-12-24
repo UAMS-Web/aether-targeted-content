@@ -46,6 +46,7 @@ it('matches each state for the visitors it names', function (array $settings, bo
     'roles chosen under another state' => [['state' => 'signed_out', 'roles' => ['editor']], true, false, false],
     'no state' => [[], false, false, false],
     'an unknown state' => [['state' => 'admin'], false, false, false],
+    'an unknown state with a held role' => [['state' => 'admin', 'roles' => ['editor']], false, false, false],
 ]);
 
 it('does not read a role for a signed-out visit', function (): void {

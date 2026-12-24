@@ -10,7 +10,9 @@ namespace UAMSWeb\Aether\TargetedContent\Conditions;
  * The ruleset is deliberately small: it reads only the `User-Agent` header,
  * keeps nothing and asks no outside service. It knows a phone, a tablet and a
  * desktop by the tokens their browsers send, and answers null for an empty or
- * unrecognized agent, such as a crawler or a command-line client. An iPad on
+ * unrecognized agent, such as a command-line client or a crawler that names no
+ * device, and for a television. A crawler that sends a phone's or a desktop's
+ * agent, as Google's smartphone crawler does, reads as that device. An iPad on
  * iPadOS 13 or later asks for desktop sites and sends a Mac's agent, so it reads
  * as a desktop.
  */
@@ -19,6 +21,11 @@ enum DeviceClass: string
     case Phone = 'phone';
     case Tablet = 'tablet';
     case Desktop = 'desktop';
+
+    /**
+     * Tokens a television's agent carries: Android TV, a Fire TV stick (`AFT` and a model letter), or a smart TV.
+     */
+    private const string TELEVISION = '/\b(?:TV|AFT[A-Z]+|SMART-TV|SmartTV|HbbTV|Web0S|CrKey)\b/';
 
     /**
      * Tokens only a tablet's agent carries: an iPad, an agent that names itself a tablet, or an Amazon tablet.
@@ -47,7 +54,12 @@ enum DeviceClass: string
             return null;
         }
 
-        // Check the tablet tokens first: an iPad's agent also says "Mobile"
+        // A television's agent also carries tablet and desktop tokens, so it is set aside first
+        if (preg_match(self::TELEVISION, $userAgent) === 1) {
+            return null;
+        }
+
+        // Check the tablet tokens next: an iPad's agent also says "Mobile"
         if (preg_match(self::TABLET, $userAgent) === 1) {
             return self::Tablet;
         }

@@ -110,7 +110,7 @@ it('reads the region from the configured header only', function (): void {
 });
 
 /**
- * A signed-in user holding these roles, which counts each time its roles are read.
+ * A signed-in user holding these roles.
  *
  * @param  list<string>  $handles  The handles of the user's roles.
  */
