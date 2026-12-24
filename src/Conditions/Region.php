@@ -106,8 +106,7 @@ final class Region implements Condition
         $prefix = $country['alpha2'].'-';
         $chosen = [];
         foreach ($subdivisions as $entry) {
-            $code = \is_string($entry) ? strtoupper(trim($entry)) : '';
-            if (str_starts_with($code, $prefix)) {
+            if (\is_string($entry) && str_starts_with($code = strtoupper(trim($entry)), $prefix)) {
                 $chosen[] = $code;
             }
         }
@@ -116,7 +115,9 @@ final class Region implements Condition
             return true;
         }
 
-        // Otherwise the visit's subdivision must be one of them
+        // Otherwise the visit's subdivision must be one of them. Strict or not, a string or null
+        // compared with whole codes gives the same answer.
+        // @pest-mutate-ignore: TrueToFalse
         return \in_array(self::subdivision($country['alpha2'], $context->subdivision), $chosen, true);
     }
 
@@ -124,16 +125,16 @@ final class Region implements Condition
      * The alpha-2 and alpha-3 codes of the country a header names, or null when it names none the dictionary knows.
      *
      * @param  ?string  $value  The country header's value, such as `US`.
-     * @return ?array{alpha2: string, alpha3: string}
+     * @return ?array{alpha2: string, alpha3: mixed}
      */
     private static function country(?string $value): ?array
     {
         // Find the dictionary's country with this alpha-2 code
         $alpha2 = strtoupper(trim((string) $value));
+        /** @var Item $item */
         foreach (app(Countries::class)->optionItems() as $item) {
-            $alpha3 = $item instanceof Item ? $item->value() : null;
-            if (\is_string($alpha3) && ($item->data()['iso2'] ?? null) === $alpha2) {
-                return ['alpha2' => $alpha2, 'alpha3' => $alpha3];
+            if (($item->data()['iso2'] ?? null) === $alpha2) {
+                return ['alpha2' => $alpha2, 'alpha3' => $item->value()];
             }
         }
 

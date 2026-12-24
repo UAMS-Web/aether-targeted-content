@@ -75,9 +75,7 @@ final readonly class VisitContext
      */
     private static function header(Request $request, ?string $name): ?string
     {
-        $name = trim((string) $name);
-
-        return $name === '' ? null : $request->headers->get($name);
+        return $request->headers->get(trim((string) $name));
     }
 
     /**

@@ -70,6 +70,7 @@ it("matches a chosen subdivision, given whole or without its country, only in th
     'a code without its country' => ['AR', true],
     'an entry typed in another case' => ['TX', true],
     'a lower-case header' => ['us-ar', true],
+    'a code with surrounding space' => [' ar ', true],
     'a different subdivision' => ['OK', false],
     'the same code in another country' => ['CA-AR', false],
     'an empty code' => ['', false],
@@ -85,7 +86,7 @@ it('treats a country with no subdivisions chosen in it as the whole country', fu
     'none set' => [null],
     'an empty list' => [[]],
     "only another country's" => [['CA-ON']],
-    'only entries that are not whole codes' => [['OK-', '  ', 'AR', 3]],
+    'only entries that are not whole codes' => [['OK-', '  ', 'AR', 'USX', 3]],
 ]);
 
 it('narrows only the country a subdivision is chosen in', function (string $country, ?string $subdivision, bool $expected): void {
