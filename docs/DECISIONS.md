@@ -209,6 +209,47 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Escaping or rewriting the end tag inside the content, which changes markup the editor wrote.
 - Refusing content without `</template` that an unclosed raw-text element (`textarea`, `plaintext`) ends inside: what it swallows stays inside the `template`, hidden, so no row content leaks.
 
-**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one.
+**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one. Closed by #41, below.
 
 **Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
+
+## 2026-12-24: A browser-path row holding an uncached region is left out (#41)
+
+**Decision.**
+- When a browser-path row's rendered content holds Statamic's uncached-region placeholder (matched with `NoCacheReplacer::PATTERN`), the `aether_targeted_content:variant` tag leaves the row out, content and all, and logs a warning with the row's label and the page's path.
+- Statamic adds its static cache middleware to every front-end route (`statamic.web`), whatever the strategy, so on a site's pages the region is always deferred and the row always left out. Only on a route without that middleware does the region render in place, and the row is then kept and checked like any other.
+
+**Why.**
+- The region is only a placeholder when the row is checked; Statamic fills it in afterward, so a stray `</template>` in it would reach the page unchecked, the leak #35 closed for every other row.
+- A region filled in for each visit also defeats the browser path's purpose, a row the page cache can hold.
+
+**Rejected.**
+- Documenting only that a block with an uncached region must not be placed in a variant: the failure is a script running on every visitor's page, the reason #35 refused rather than documented.
+- Checking the filled-in content when Statamic replaces the placeholder: that runs in Statamic's response replacer, outside the add-on, for every region on the page.
+- Moving such a block to the server path: a row's blocks do not say whether they use `nocache` until they render, after the path is chosen.
+
+**Residual.**
+- A site's own replacer, registered in `statamic.static_caching.replacers`, also runs after the check; none of Statamic's own carries markup.
+- The left-out row's region is still pushed to Statamic's uncached-region session before the row is dropped. Under full static caching, each visit's `/!/nocache` request renders it and returns its HTML in the JSON, where the script finds no placeholder for it, so nothing reaches the page; it costs one extra render.
+
+**Companion.** `UAMS-Web/aether-targeted-content#41`, a follow-up to `UAMS-Web/aether-targeted-content#35`.
+
+## 2026-12-24: The matching row reaches the visitor through a hybrid, built in the browser first (#7)
+
+**Decision.** Option 3 on #7, the hybrid, chosen by the project owner:
+- Cache-safe conditions (date range, campaign parameter, and device class from a signal safe to cache on) are decided in the visitor's browser, so the page keeps its static cache.
+- Conditions that need the server (signed-in state, role, region) put that block alone on an uncached render.
+- Row content may never be private, because the browser path ships every row it can decide to every visitor.
+
+**Why.**
+- A statically cached page is the same HTML for every visitor, so a choice made on the server would be frozen into the cache for the first visitor's match.
+- The common case, the cache-safe conditions, keeps static caching, and the server path is paid for only by a block whose editor chose a condition that needs it.
+
+**Rejected.**
+- Server-side for every block, which gives up static caching wherever the block is used.
+- Client-side only, which cannot decide role or region.
+
+**Residual.** The cost of the uncached path on a given site is not measured, and the cache-safe list may need to grow once editors choose conditions.
+
+**Companion.** `UAMS-Web/aether-targeted-content#7`; built by `UAMS-Web/aether-targeted-content#31` (the browser path) and `UAMS-Web/aether-targeted-content#32` (the server path).
+
