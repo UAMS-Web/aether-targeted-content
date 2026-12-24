@@ -89,7 +89,7 @@ it('keeps a logged handle quiet in later requests for an hour, then logs it agai
 
     // And again once the hour is up
     app()->forgetScopedInstances();
-    $this->travel(2)->seconds();
+    $this->travel(1)->seconds();
     app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
 
     expect($quiet)->toBe(1)
