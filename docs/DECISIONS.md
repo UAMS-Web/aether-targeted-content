@@ -130,7 +130,7 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Decision.** `region` matches one or more countries and, optionally, ISO 3166-2 subdivisions. It reads only request headers named in `region.country_header` and `region.subdivision_header`, both `null` by default, and the provider registers it only while the country header is set.
 - Countries are chosen from Statamic's `countries` dictionary, which stores alpha-3 codes. The edge's alpha-2 header is mapped to them through the same dictionary, in memory. An unrecognized value matches nothing.
-- Subdivisions are entered as whole ISO 3166-2 codes. A header value without its country is read as one in the visitor's country.
+- Subdivisions are entered as whole ISO 3166-2 codes, and narrow only their own country: a chosen country with no subdivision chosen in it matches as a whole. A header value without its country is read as one in the visitor's country.
 - `VisitContext` carries `country` and `subdivision` in place of the single `region` value. `fromRequest()` takes the two header names after the user.
 - `cacheSafe()` is `false`.
 

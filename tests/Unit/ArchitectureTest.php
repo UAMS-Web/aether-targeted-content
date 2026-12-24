@@ -48,7 +48,9 @@ arch('every shipped condition implements the condition contract')
  */
 const NETWORK_CALLS = [
     Http::class,
+    'Illuminate\\Http\\Client',
     'GuzzleHttp',
+    'Psr\\Http\\Client',
     'curl_init',
     'curl_exec',
     'file_get_contents',
@@ -56,8 +58,12 @@ const NETWORK_CALLS = [
     'fsockopen',
     'stream_socket_client',
     'gethostbyname',
+    'gethostbynamel',
     'gethostbyaddr',
     'dns_get_record',
+    'checkdnsrr',
+    'get_headers',
+    'socket_connect',
     'geoip_country_code_by_name',
     'geoip_record_by_name',
 ];

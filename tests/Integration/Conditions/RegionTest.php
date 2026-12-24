@@ -77,13 +77,29 @@ it("matches a chosen subdivision, given whole or without its country, only in th
     'not a code' => ['Arkansas', false],
 ]);
 
-it('treats no subdivisions as the whole country', function (mixed $subdivisions): void {
+it('treats a country with no subdivisions chosen in it as the whole country', function (mixed $subdivisions): void {
     // Expect any subdivision, or none, in a chosen country to match
     expect(new Region()->matches(visitFromRegion('US', 'OK'), ['countries' => ['USA'], 'subdivisions' => $subdivisions]))->toBeTrue()
         ->and(new Region()->matches(visitFromRegion('US'), ['countries' => ['USA'], 'subdivisions' => $subdivisions]))->toBeTrue();
 })->with([
     'none set' => [null],
     'an empty list' => [[]],
+    "only another country's" => [['CA-ON']],
+    'only entries that are not whole codes' => [['OK-', '  ', 'AR', 3]],
+]);
+
+it('narrows only the country a subdivision is chosen in', function (string $country, ?string $subdivision, bool $expected): void {
+    // Choose the whole of Canada, and Arkansas in the United States
+    $settings = ['countries' => ['USA', 'CAN'], 'subdivisions' => ['US-AR']];
+
+    // Expect any of Canada, and only Arkansas in the United States
+    expect(new Region()->matches(visitFromRegion($country, $subdivision), $settings))->toBe($expected);
+})->with([
+    'Canada, any province' => ['CA', 'ON', true],
+    'Canada, no province' => ['CA', null, true],
+    'Arkansas' => ['US', 'AR', true],
+    'another state' => ['US', 'OK', false],
+    'no state' => ['US', null, false],
 ]);
 
 it('does not match settings that are missing or unreadable', function (array $settings): void {
@@ -96,7 +112,6 @@ it('does not match settings that are missing or unreadable', function (array $se
     'an alpha-2 country' => [['countries' => ['US']]],
     'a country that only loosely equals one' => [['countries' => [true]]],
     'subdivisions not a list' => [['countries' => ['USA'], 'subdivisions' => 'US-AR']],
-    'only unreadable subdivisions' => [['countries' => ['USA'], 'subdivisions' => [['US-AR'], 1]]],
 ]);
 
 it('offers countries from the dictionary and optional subdivisions, and is not cache safe', function (): void {
@@ -109,7 +124,7 @@ it('offers countries from the dictionary and optional subdivisions, and is not c
         ->and($condition->label())->toBe('Region')
         ->and($condition->fields())->toBe([
             'countries' => ['type' => 'dictionary', 'display' => 'Countries', 'instructions' => 'Match a visit from any of these countries.', 'dictionary' => ['type' => 'countries', 'emojis' => false]],
-            'subdivisions' => ['type' => 'list', 'display' => 'Subdivisions', 'instructions' => 'Optional. Match only these states or provinces, as ISO 3166-2 codes such as `US-AR`. Leave empty for the whole country.'],
+            'subdivisions' => ['type' => 'list', 'display' => 'Subdivisions', 'instructions' => 'Optional. Match only these states or provinces, as ISO 3166-2 codes such as `US-AR`. A chosen country with none listed here matches as a whole.'],
         ])
         ->and($condition->rules())->toBe(['countries' => ['required', 'array', 'min:1'], 'subdivisions' => ['nullable', 'array']])
         ->and(Validator::make(['countries' => ['USA']], $condition->rules())->passes())->toBeTrue()

@@ -17,8 +17,10 @@ use Statamic\Dictionaries\Item;
  * (`US`); the subdivision header carries an ISO 3166-2 code, either whole
  * (`US-AR`) or without its country (`AR`). Editors choose countries from
  * Statamic's `countries` dictionary, which stores alpha-3 codes, and enter
- * subdivisions as whole ISO 3166-2 codes. A header that is missing, empty or not
- * a code the dictionary knows does not match.
+ * subdivisions as whole ISO 3166-2 codes. Subdivisions narrow only their own
+ * country: a chosen country with none chosen in it matches as a whole, and an
+ * entry that is not a whole code is ignored. A header that is missing, empty or
+ * not a code the dictionary knows does not match.
  */
 final class Region implements Condition
 {
@@ -58,7 +60,7 @@ final class Region implements Condition
             'subdivisions' => [
                 'type' => 'list',
                 'display' => 'Subdivisions',
-                'instructions' => 'Optional. Match only these states or provinces, as ISO 3166-2 codes such as `US-AR`. Leave empty for the whole country.',
+                'instructions' => 'Optional. Match only these states or provinces, as ISO 3166-2 codes such as `US-AR`. A chosen country with none listed here matches as a whole.',
             ],
         ];
     }
@@ -94,19 +96,28 @@ final class Region implements Condition
             return false;
         }
 
-        // With no subdivisions chosen, the country is enough
-        $subdivisions = $settings['subdivisions'] ?? null;
-        if ($subdivisions === null || $subdivisions === []) {
+        // Unreadable subdivisions match nothing
+        $subdivisions = $settings['subdivisions'] ?? [];
+        if (! \is_array($subdivisions)) {
+            return false;
+        }
+
+        // Keep the subdivisions chosen in the visit's country; with none, the whole country matches
+        $prefix = $country['alpha2'].'-';
+        $chosen = [];
+        foreach ($subdivisions as $entry) {
+            $code = \is_string($entry) ? strtoupper(trim($entry)) : '';
+            if (str_starts_with($code, $prefix)) {
+                $chosen[] = $code;
+            }
+        }
+
+        if ($chosen === []) {
             return true;
         }
 
         // Otherwise the visit's subdivision must be one of them
-        $subdivision = self::subdivision($country['alpha2'], $context->subdivision);
-        if (! \is_array($subdivisions) || $subdivision === null) {
-            return false;
-        }
-
-        return array_any($subdivisions, fn ($entry): bool => \is_string($entry) && strtoupper(trim($entry)) === $subdivision);
+        return \in_array(self::subdivision($country['alpha2'], $context->subdivision), $chosen, true);
     }
 
     /**

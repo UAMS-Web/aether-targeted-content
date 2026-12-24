@@ -116,7 +116,9 @@ it('reads the country and subdivision from the configured headers only', functio
         ->and(VisitContext::fromRequest($request, $now, null, '', '')->country)->toBeNull()
         ->and(VisitContext::fromRequest($request, $now, null, '', '')->subdivision)->toBeNull()
         ->and(VisitContext::fromRequest($request, $now, null, 'X-Country', 'X-Subdivision')->country)->toBeNull()
-        ->and(VisitContext::fromRequest($request, $now, null, 'X-Country', 'X-Subdivision')->subdivision)->toBeNull();
+        ->and(VisitContext::fromRequest($request, $now, null, 'X-Country', 'X-Subdivision')->subdivision)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now, null, ' X-Visitor-Country ', ' X-Visitor-Subdivision ')->country)->toBe('US')
+        ->and(VisitContext::fromRequest($request, $now, null, ' X-Visitor-Country ', ' X-Visitor-Subdivision ')->subdivision)->toBe('AR');
 });
 
 /**
@@ -165,9 +167,8 @@ it('reads a query parameter only as a single string', function (): void {
 });
 
 it('writes to no database, cache, session, cookie or log, and sends no request, when a context is built and evaluated', function (): void {
-    // Refuse any outgoing request, so one made would fail the test as well as be counted
+    // Refuse any outgoing request through the HTTP client, so one made would throw and fail the test
     Http::preventStrayRequests();
-    Http::fake();
 
     // Build a context for a signed-in user and evaluate every shipped condition against it
     $registry = new ConditionRegistry;
@@ -191,8 +192,7 @@ it('writes to no database, cache, session, cookie or log, and sends no request, 
         ]);
     });
 
-    // Expect every condition to have matched, nothing written anywhere, and no request sent
-    Http::assertNothingSent();
+    // Expect every condition to have matched, and nothing written anywhere
     expect($matched)->toBeTrue()
         ->and($writes)->toBe(['queries' => 0, 'cache' => 0, 'session' => false, 'cookies' => 0, 'logs' => 0]);
 });
