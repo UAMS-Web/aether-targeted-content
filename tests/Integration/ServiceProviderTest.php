@@ -82,7 +82,7 @@ it('registers the block by default and leaves it unregistered when register_bloc
     ServiceProvider::registerWithPageBuilder($off);
 
     // Expect the shipped default on, the block registered under it, and nothing registered once it is off
-    expect(require __DIR__.'/../../config/aether-targeted-content.php')->toBe(['register_block' => true, 'conditions' => ['disabled' => []]])
+    expect(require __DIR__.'/../../config/aether-targeted-content.php')->toBe(['register_block' => true, 'conditions' => ['disabled' => []], 'region' => ['country_header' => null, 'subdivision_header' => null]])
         ->and($default->handles(BlockRegistry::BLOCK))->toBe(['uamsweb_block_targeted_content'])
         ->and($off->handles(BlockRegistry::BLOCK))->toBe([]);
 });

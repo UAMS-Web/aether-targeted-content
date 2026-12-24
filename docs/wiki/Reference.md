@@ -3,7 +3,9 @@ The add-on's settings, read from `config/aether-targeted-content.php` once the h
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `register_block` | `true`, `false` | `true` | Whether the add-on registers the Targeted Content block (`uamsweb_block_targeted_content`) with the page builder. `false` leaves the block out of the page builder's picker. |
-| `conditions.disabled` | a list of condition handles | `[]` | The display conditions to turn off. A turned-off condition is left out of the enabled conditions, and a row that still uses one does not match. A single handle as a string turns that one off. The add-on ships `date_range`, `campaign_parameter`, `device`, `referrer` and `signed_in`. |
+| `conditions.disabled` | a list of condition handles | `[]` | The display conditions to turn off. A turned-off condition is left out of the enabled conditions, and a row that still uses one does not match. A single handle as a string turns that one off. The add-on ships `date_range`, `campaign_parameter`, `device`, `referrer`, `signed_in` and, while `region.country_header` is set, `region`. |
+| `region.country_header` | a request header's name, such as `CF-IPCountry` | `null` | The header the site's edge sets to the visitor's country. While it is empty the `region` condition is not registered or offered to editors. See [Region headers](#region-headers). |
+| `region.subdivision_header` | a request header's name, such as `CF-Region-Code` | `null` | The header the site's edge sets to the visitor's state or province. Optional: without it, a `region` condition that names subdivisions never matches. |
 
 The page builder's own `aether-page-builder.blocks.disabled` list also hides the block when it names `uamsweb_block_targeted_content`, whatever `register_block` is set to.
 
@@ -18,8 +20,19 @@ The conditions the add-on registers. Settings are stored beside `type` in each c
 | `device` | `devices`: any of `phone`, `tablet`, `desktop`, at least one | A visit whose user agent reads as one of them. An empty or unrecognized agent (a command-line client, a crawler that names no device) and a television match none. A crawler that sends a phone's or a desktop's agent, as Google's smartphone crawler does, reads as that device, and an iPad that asks for desktop sites reads as a desktop. | `true` |
 | `referrer` | `hosts`: a list of hosts, at least one; `match`: `domain` (default) or `exact` | A visit whose `Referer` host is on the list or, under `domain`, a subdomain of one (`google.com` matches `www.google.com`, not `cdn-google.com`). Only the host is read; the path and query string are ignored. Case is ignored, and an entry typed as a URL is read for its host. | `true` |
 | `signed_in` | `state`: `signed_out`, `signed_in` (default) or `roles`; `roles`: role handles, required when `state` is `roles` | A guest; any signed-in user; or a signed-in user holding any of the roles, directly or through a group. A super user without the role does not match, and a guest's roles are never read. | `false` |
+| `region` | `countries`: countries from Statamic's `countries` dictionary, stored as ISO 3166-1 alpha-3 codes (`USA`), at least one; `subdivisions`: optional ISO 3166-2 codes (`US-AR`) | A visit whose country header names one of the countries and, when subdivisions are chosen in that country, whose subdivision header names one of them. A chosen country with no subdivision chosen in it matches as a whole, and an entry that is not a whole code is ignored. Registered only while `region.country_header` is set. | `false` |
 
-A setting that cannot be read does not match. No condition writes a cookie, a session value, a cache entry or a log line.
+A setting that cannot be read does not match. No condition writes a cookie, a session value, a cache entry or a log line, and none makes a network call.
+
+### Region headers
+
+The add-on never looks up an IP address and keeps no location. A site that wants the `region` condition must sit behind an edge (a CDN or load balancer) that sets the visitor's location in request headers, and name those headers in `region.country_header` and `region.subdivision_header`. The edge must provide:
+
+- **Country:** an ISO 3166-1 alpha-2 code, such as `US`. Case and surrounding spaces are ignored. A value that is missing, empty or not a country Statamic's `countries` dictionary knows (an edge's `XX` for unknown or `T1` for Tor) matches no country, so the visitor sees the default content.
+- **Subdivision, optional:** an ISO 3166-2 code, whole (`US-AR`) or without its country (`AR`, read as one in the visitor's country). A whole code for another country does not match.
+- **Trust:** the edge must set or overwrite these headers on every request. A header the edge passes through from the browser can be forged by the visitor.
+
+For example, Cloudflare's `CF-IPCountry` and `CF-Region-Code` (with its visitor location headers turned on), or Amazon CloudFront's `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region`, fit these names. A site without such an edge has no region condition.
 
 ## Stored fields
 

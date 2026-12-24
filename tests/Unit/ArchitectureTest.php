@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Http;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\ArchViolation;
@@ -38,5 +40,39 @@ arch('the visit context is a final, readonly value object')
     ->toBeReadonly();
 
 arch('every shipped condition implements the condition contract')
-    ->expect([DateRange::class, CampaignParameter::class, Device::class, Referrer::class, SignedIn::class])
+    ->expect([DateRange::class, CampaignParameter::class, Device::class, Referrer::class, SignedIn::class, Region::class])
     ->toImplement(Condition::class);
+
+/**
+ * The network and lookup calls no condition may make: a condition reads only its visit context.
+ */
+const NETWORK_CALLS = [
+    Http::class,
+    'Illuminate\\Http\\Client',
+    'GuzzleHttp',
+    'Psr\\Http\\Client',
+    'curl_init',
+    'curl_exec',
+    'file_get_contents',
+    'fopen',
+    'fsockopen',
+    'stream_socket_client',
+    'gethostbyname',
+    'gethostbynamel',
+    'gethostbyaddr',
+    'dns_get_record',
+    'checkdnsrr',
+    'get_headers',
+    'socket_connect',
+    'geoip_country_code_by_name',
+    'geoip_record_by_name',
+];
+
+arch('the conditions make no network call and look up no address')
+    ->expect('UAMSWeb\\Aether\\TargetedContent\\Conditions')
+    ->not->toUse(NETWORK_CALLS);
+
+// Control for the network rule: the matcher sees an address lookup where one is made
+arch('the network check sees an address lookup where one is made')
+    ->expect(ArchViolation::class)
+    ->toUse('gethostbyname');

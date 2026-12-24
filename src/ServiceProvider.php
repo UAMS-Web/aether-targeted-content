@@ -11,6 +11,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 
 /**
@@ -72,7 +73,7 @@ class ServiceProvider extends AddonServiceProvider
     }
 
     /**
-     * Register the conditions the add-on ships.
+     * Register the conditions the add-on ships, and the region condition only while a country header is configured.
      *
      * @param  ConditionRegistry  $registry  The registry the provider binds.
      */
@@ -83,6 +84,12 @@ class ServiceProvider extends AddonServiceProvider
         $registry->register(new Device);
         $registry->register(new Referrer);
         $registry->register(new SignedIn);
+
+        // Without a header to read, a region condition could never match, so it is not offered
+        $header = config('aether-targeted-content.region.country_header');
+        if (\is_string($header) && trim($header) !== '') {
+            $registry->register(new Region);
+        }
     }
 
     /**
