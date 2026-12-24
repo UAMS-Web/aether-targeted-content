@@ -138,3 +138,31 @@ it('offers a start and an end date with time', function (): void {
         ->and($condition->rules())->toBe(['start' => ['nullable', 'date'], 'end' => ['nullable', 'date', 'after_or_equal:{this}.start']])
         ->and($condition->cacheSafe())->toBeTrue();
 });
+
+it("gives the browser each end as milliseconds since the epoch, read on the site's clock", function (): void {
+    // Use the site's clock in a zone of its own, on a day of daylight saving time
+    config(['app.timezone' => 'America/Chicago']);
+
+    // Expect each end as the instant it names in that zone
+    expect(new DateRange()->browserSettings(['start' => '2026-03-10 09:00', 'end' => '2026-03-10 17:30']))
+        ->toBe(['start' => 1773151200000, 'end' => 1773181800000]);
+});
+
+it('gives the browser an open end as null', function (array $settings, array $expected): void {
+    config(['app.timezone' => 'America/Chicago']);
+
+    // Expect the open end as null
+    expect(new DateRange()->browserSettings(stringKeyed($settings)))->toBe($expected);
+})->with([
+    'no start' => [['start' => null, 'end' => '2026-03-10 17:30'], ['start' => null, 'end' => 1773181800000]],
+    'an empty end' => [['start' => '2026-03-10 09:00', 'end' => ''], ['start' => 1773151200000, 'end' => null]],
+    'no settings' => [[], ['start' => null, 'end' => null]],
+]);
+
+it('gives the browser no settings for an end that cannot be read', function (array $settings): void {
+    // Expect null, which the browser reads as never matching
+    expect(new DateRange()->browserSettings(stringKeyed($settings)))->toBeNull();
+})->with([
+    'a start that is not a date' => [['start' => 'soon']],
+    'an end that is not text' => [['end' => ['2026-03-10']]],
+]);

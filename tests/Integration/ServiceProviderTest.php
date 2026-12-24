@@ -32,6 +32,25 @@ it('publishes its config file under the tag the README names', function (): void
         ->and(array_values($paths))->toBe([config_path('aether-targeted-content.php')]);
 });
 
+it('publishes the browser script to the public vendor directory the view loads it from', function (): void {
+    // Read the paths published under the add-on's tag
+    $paths = ServiceProvider::pathsToPublish(null, 'aether-targeted-content');
+
+    // Find where the front-end folder publishes, beside the Control Panel build
+    $destinations = array_combine(array_map(realpath(...), array_keys($paths)), array_values($paths));
+
+    // Expect it to publish where the script tag points
+    expect($destinations[realpath(__DIR__.'/../../resources/frontend')] ?? null)->toBe(public_path('vendor/aether-targeted-content/frontend'))
+        ->and(file_exists(__DIR__.'/../../resources/frontend/targeted-content.js'))->toBeTrue();
+});
+
+it("serves the block's view as the page builder looks it up, after the host's own views", function (): void {
+    // Expect the add-on's copy of the block's view, at the end of the finder's paths
+    expect(realpath(view()->getFinder()->find('page_builder/_uamsweb_block_targeted_content')))
+        ->toBe(realpath(__DIR__.'/../../resources/views/page_builder/_uamsweb_block_targeted_content.antlers.html'))
+        ->and(realpath((string) collect(view()->getFinder()->getPaths())->last()))->toBe(realpath(__DIR__.'/../../resources/views'));
+});
+
 it('registers the block on the page builder registry when the application boots', function (): void {
     // Expect the booted add-on to have registered the block on the registry the page builder binds
     expect(app(BlockRegistry::class)->handles(BlockRegistry::BLOCK))->toContain('uamsweb_block_targeted_content');

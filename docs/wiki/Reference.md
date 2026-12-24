@@ -11,7 +11,7 @@ The page builder's own `aether-page-builder.blocks.disabled` list also hides the
 
 ## Conditions
 
-The conditions the add-on registers. Settings are stored beside `type` in each condition set. `cacheSafe()` answers whether the condition reads only what every visitor's browser also holds (the page's URL, the referrer, the user agent and the clock), so a statically cached page can still decide it in the browser; `false` means it needs something only the server knows for that visitor. How a page delivers each kind is not decided yet (`UAMS-Web/aether-targeted-content#7`).
+The conditions the add-on registers. Settings are stored beside `type` in each condition set. `cacheSafe()` answers whether the condition reads only what every visitor's browser also holds (the page's URL, the referrer, the user agent and the clock), so a statically cached page can still decide it in the browser; `false` means it needs something only the server knows for that visitor. The browser decides `date_range`, `campaign_parameter` and `device`; see [Delivery](#delivery).
 
 | Handle | Settings | Matches | `cacheSafe()` |
 | --- | --- | --- | --- |
@@ -33,6 +33,19 @@ The add-on never looks up an IP address and keeps no location. A site that wants
 - **Trust:** the edge must set or overwrite these headers on every request. A header the edge passes through from the browser can be forged by the visitor.
 
 For example, Cloudflare's `CF-IPCountry` and `CF-Region-Code` (with its visitor location headers turned on), or Amazon CloudFront's `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region`, fit these names. A site without such an edge has no region condition.
+
+## Delivery
+
+The block is decided in the visitor's browser, so a page carrying it can be cached whole: every visitor gets the same HTML.
+
+- **The rows.** Each variant row the browser can decide is rendered into the page inside a `template` element, which the browser neither shows nor loads. Its `data-aether-targeted-content-variant` attribute holds the row's plan: `match` and each condition's type and settings, read by the add-on as the server reads them (a date range's ends become instants on the site's clock, `app.timezone`).
+- **The default content.** It is rendered as usual, inside `data-aether-targeted-content-default`, and is what a visitor sees without the script.
+- **The script.** `vendor/aether-targeted-content/frontend/targeted-content.js` loads right after each block, without `defer`, so it runs before the rest of the page is parsed. It puts the first row that matches in place of the default content and marks the block `data-aether-targeted-content-decided`. It reads only the address's query string, the user agent and the clock, and stores and sends nothing. `php please install` publishes it, or `php artisan vendor:publish --tag=aether-targeted-content`.
+- **The cache-safe list.** The browser decides `date_range`, `campaign_parameter` and `device`. A row carrying any other condition, `referrer`, `signed_in`, `region` or one a site registers, is refused: it is left out of the page with its content, so no visitor sees it. A server-side path for those conditions is `UAMS-Web/aether-targeted-content#32`. A row's turned-off conditions are skipped, as on the server.
+
+**Warning:** row content is public. Every row the browser can decide is in the page source of every visitor, whichever row they are shown, so never put content in a variant that only some visitors may read.
+
+**Note:** on a visitor's first page with the block, the browser may briefly show the default content while the script downloads. Once the script is cached, the row is usually in place before the block is painted.
 
 ## Stored fields
 

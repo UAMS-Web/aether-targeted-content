@@ -16,7 +16,7 @@ use Carbon\Exceptions\InvalidFormatException;
  * minute, so an end of 17:00 includes the whole of that minute. A setting that
  * is not a date does not match.
  */
-final class DateRange implements Condition
+final class DateRange implements BrowserCondition
 {
     /**
      * The handle the condition is registered and stored under.
@@ -84,20 +84,57 @@ final class DateRange implements Condition
      */
     public function matches(VisitContext $context, array $settings): bool
     {
-        // Read both ends in the site's time zone; an unreadable end does not match
-        $timezone = config()->string('app.timezone');
-        try {
-            $start = self::moment($settings['start'] ?? null, $timezone);
-            $end = self::moment($settings['end'] ?? null, $timezone);
-        } catch (InvalidFormatException) {
+        // An unreadable end does not match
+        $bounds = self::bounds($settings);
+        if ($bounds === null) {
             return false;
         }
+        [$start, $end] = $bounds;
 
         // Match from the start to the end, both inclusive, to the minute the fieldtype saves
         $now = $context->now->startOfMinute();
 
         return (! $start instanceof CarbonImmutable || $now->greaterThanOrEqualTo($start))
             && (! $end instanceof CarbonImmutable || $now->lessThanOrEqualTo($end));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Each end is the moment it names in the site's time zone, as milliseconds since the Unix
+     * epoch, so the browser compares it with its own clock whatever zone the visitor is in.
+     */
+    public function browserSettings(array $settings): ?array
+    {
+        // An unreadable end never matches
+        $bounds = self::bounds($settings);
+        if ($bounds === null) {
+            return null;
+        }
+
+        return [
+            'start' => $bounds[0]?->getTimestampMs(),
+            'end' => $bounds[1]?->getTimestampMs(),
+        ];
+    }
+
+    /**
+     * Both ends of the range, read in the site's time zone.
+     *
+     * @param  array<string, mixed>  $settings  The stored settings.
+     * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}|null The start and the end, either open, or `null` when one cannot be read.
+     */
+    private static function bounds(array $settings): ?array
+    {
+        $timezone = config()->string('app.timezone');
+        try {
+            return [
+                self::moment($settings['start'] ?? null, $timezone),
+                self::moment($settings['end'] ?? null, $timezone),
+            ];
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 
     /**

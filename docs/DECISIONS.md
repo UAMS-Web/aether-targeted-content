@@ -146,3 +146,23 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - A free-text subdivision without its country.
 
 **Companion.** `UAMS-Web/aether-targeted-content#9`.
+
+## 2026-12-24: The block is decided in the browser for the cache-safe conditions, and a row it cannot decide is left out (#31)
+
+**Decision.** Following the hybrid chosen on #7, the browser path is built first.
+- Every row the browser can decide is rendered in a `template` element carrying its plan as JSON, and the default content is rendered as usual. A plain script, published to `public/vendor/aether-targeted-content/frontend/`, loads after each block without `defer` and shows the first matching row.
+- A condition reaches the browser only by implementing `BrowserCondition`, whose `browserSettings()` normalizes its settings in PHP (a date range's ends become epoch milliseconds on the site's clock), and by being cache-safe and enabled. `date_range`, `campaign_parameter` and `device` do; `referrer` stays off the list until the project owner decides it.
+- A row carrying any other condition is refused: left out of the page with its content. An unreadable setting becomes a `never` entry, which does not match, as on the server.
+
+**Why.**
+- A `template` element is inert: it is not shown, and its images and scripts do not load until a row is chosen.
+- Normalizing in PHP keeps the script's copy of each condition small, and the device tokens are tested in both languages against one fixture, `tests/Fixtures/user-agents.json`.
+- Leaving a refused row out keeps a condition the browser cannot decide from shipping that row's content to every visitor.
+- A script that runs right after the block, rather than at the end of the page, keeps the default content from showing in most visits.
+
+**Rejected.**
+- Hiding rows with `hidden` or CSS, which loads every row's images.
+- An inline script, which a content security policy without `unsafe-inline` would block.
+- Showing a refused row's content to every visitor, which would ignore the condition the editor chose.
+
+**Companion.** `UAMS-Web/aether-targeted-content#31`; the server path is `UAMS-Web/aether-targeted-content#32`.
