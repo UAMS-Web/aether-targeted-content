@@ -9,8 +9,10 @@ namespace UAMSWeb\Aether\TargetedContent\Conditions;
  *
  * Each entry in a row's condition list names its condition by `type`, the way a
  * Statamic replicator stores a set, and carries that condition's settings beside
- * it. An entry whose type is unknown or disabled does not match, so a row that
- * depends on a condition a site turned off fails closed.
+ * it. An entry the editor turned off (`enabled: false`) is left out, as Statamic
+ * leaves it out of a replicator's augmented value. An entry whose type is unknown
+ * or disabled in the config does not match, so a row that depends on a condition
+ * a site turned off fails closed.
  */
 final readonly class ConditionEvaluator
 {
@@ -20,7 +22,8 @@ final readonly class ConditionEvaluator
     public function __construct(private ConditionRegistry $registry) {}
 
     /**
-     * Whether a row's conditions match the visit. A row with no conditions always matches.
+     * Whether a row's conditions match the visit. A row with no conditions, or with every
+     * condition turned off by the editor, always matches.
      *
      * @param  VisitContext  $context  The visit.
      * @param  Combinator  $combinator  Whether every condition must match or any one may.
@@ -28,7 +31,8 @@ final readonly class ConditionEvaluator
      */
     public function matches(VisitContext $context, Combinator $combinator, array $conditions): bool
     {
-        // A row with no conditions always matches
+        // Leave out the entries the editor turned off; a row with none left always matches
+        $conditions = array_filter($conditions, static fn (array $entry): bool => ($entry['enabled'] ?? true) !== false);
         if ($conditions === []) {
             return true;
         }
@@ -53,7 +57,7 @@ final readonly class ConditionEvaluator
      * Whether one condition entry matches the visit.
      *
      * @param  VisitContext  $context  The visit.
-     * @param  array<string, mixed>  $entry  The entry: its `type` and the condition's settings.
+     * @param  array<string, mixed>  $entry  The entry: its `type`, the replicator's `id` and `enabled`, and the condition's settings.
      */
     private function entryMatches(VisitContext $context, array $entry): bool
     {
@@ -64,8 +68,8 @@ final readonly class ConditionEvaluator
             return false;
         }
 
-        // Pass the settings without the type
-        unset($entry['type']);
+        // Pass the settings without the replicator's own keys
+        unset($entry['type'], $entry['id'], $entry['enabled']);
 
         return $condition->matches($context, $entry);
     }

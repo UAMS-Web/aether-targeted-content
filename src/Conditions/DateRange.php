@@ -12,8 +12,9 @@ use Carbon\Exceptions\InvalidFormatException;
  *
  * The settings are read in the site's time zone (`app.timezone`), the zone
  * Statamic's date fieldtype saves a date and time in, so "9:00" means 9:00 on
- * the site's clock whatever zone the server runs in. A setting that is not a
- * date does not match.
+ * the site's clock whatever zone the server runs in. The fieldtype saves to the
+ * minute, so an end of 17:00 includes the whole of that minute. A setting that
+ * is not a date does not match.
  */
 final class DateRange implements Condition
 {
@@ -66,7 +67,7 @@ final class DateRange implements Condition
     {
         return [
             'start' => ['nullable', 'date'],
-            'end' => ['nullable', 'date', 'after_or_equal:start'],
+            'end' => ['nullable', 'date', 'after_or_equal:{this}.start'],
         ];
     }
 
@@ -84,9 +85,11 @@ final class DateRange implements Condition
             return false;
         }
 
-        // Match from the start to the end, both inclusive
-        return (! $start instanceof CarbonImmutable || $context->now->greaterThanOrEqualTo($start))
-            && (! $end instanceof CarbonImmutable || $context->now->lessThanOrEqualTo($end));
+        // Match from the start to the end, both inclusive, to the minute the fieldtype saves
+        $now = $context->now->startOfMinute();
+
+        return (! $start instanceof CarbonImmutable || $now->greaterThanOrEqualTo($start))
+            && (! $end instanceof CarbonImmutable || $now->lessThanOrEqualTo($end));
     }
 
     /**

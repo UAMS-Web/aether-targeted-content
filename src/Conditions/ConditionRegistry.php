@@ -12,8 +12,8 @@ use InvalidArgumentException;
  * The add-on registers its own conditions from its provider, and a site or
  * another add-on registers more the same way. The
  * `aether-targeted-content.conditions.disabled` config list turns a condition off
- * by handle, and the config wins over registration: a disabled condition is not
- * offered and does not match.
+ * by handle, and the config wins over registration: a disabled condition is left
+ * out of `enabled()` and does not match.
  */
 final class ConditionRegistry
 {
@@ -84,10 +84,21 @@ final class ConditionRegistry
     /**
      * The handles the config turns off.
      *
+     * A single handle given as a string counts as a list of one, and a value that
+     * is neither a string nor a list (`null` from an unset environment variable,
+     * for example) turns nothing off, so a mistyped setting cannot stop a page
+     * from rendering.
+     *
      * @return list<string>
      */
     private function disabled(): array
     {
-        return array_values(array_filter(config()->array('aether-targeted-content.conditions.disabled', []), is_string(...)));
+        // Read the list, or a single handle as a list of one
+        $disabled = config('aether-targeted-content.conditions.disabled');
+        if (\is_string($disabled)) {
+            return [$disabled];
+        }
+
+        return \is_array($disabled) ? array_values(array_filter($disabled, is_string(...))) : [];
     }
 }

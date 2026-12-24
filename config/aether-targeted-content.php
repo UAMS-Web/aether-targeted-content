@@ -26,8 +26,8 @@ return [
     'register_block' => true,
 
     // The display conditions to turn off, by handle, such as `['campaign_parameter']`. A
-    // turned-off condition is not offered to editors, and a row that still uses one does not
-    // match. The add-on ships `date_range` and `campaign_parameter`.
+    // turned-off condition is left out of the enabled conditions, and a row that still uses
+    // one does not match. The add-on ships `date_range` and `campaign_parameter`.
     'conditions' => [
         'disabled' => [],
     ],

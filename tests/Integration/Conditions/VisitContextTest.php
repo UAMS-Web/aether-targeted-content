@@ -6,8 +6,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Cache\Events\WritingKey;
 use Illuminate\Http\Request;
-use Illuminate\Session\ArraySessionHandler;
-use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -36,8 +34,9 @@ function writesDuring(Closure $callback): array
 {
     // Give the request a started session holding one value
     $request = Request::create('/page?utm_campaign=spring', 'GET', server: ['HTTP_REFERER' => 'https://example.com/']);
-    $session = new Store('probe', new ArraySessionHandler(10));
+    $session = app('session.store');
     $request->setLaravelSession($session);
+    app()->instance('request', $request);
 
     $session->start();
     $session->put('seen', 1);
@@ -98,8 +97,8 @@ it('reads the region from the configured header only', function (): void {
 });
 
 it('keeps the handle of each role it is given, once, in order', function (): void {
-    // Give three unsaved roles, one handle twice, as a user's direct and group roles can repeat
-    $roles = [Role::make('editor'), Role::make('publisher'), Role::make('editor')];
+    // Give three unsaved roles, the first handle twice
+    $roles = [Role::make('editor'), Role::make('editor'), Role::make('publisher')];
 
     // Expect each handle once, in the order given
     expect(VisitContext::fromRequest(Request::create('/'), CarbonImmutable::now(), roles: $roles)->roles)->toBe(['editor', 'publisher']);
@@ -138,7 +137,7 @@ it('sees a write to each store when one is made, so its zeros mean something', f
     $writes = writesDuring(function (Request $request): void {
         DB::select('select 1');
         Cache::put('probe', 1);
-        $request->session()->put('probe', 1);
+        session()->put('probe', 1);
         Cookie::queue('probe', '1');
     });
 

@@ -58,6 +58,22 @@ it('ignores entries in conditions.disabled that are not handles', function (): v
     expect(array_keys($registry->enabled()))->toBe(['campaign_parameter']);
 });
 
+it('reads a single handle in conditions.disabled as a list of one, and any other value as none', function (mixed $disabled, array $expected): void {
+    // Set the disabled setting to something other than a list
+    $registry = new ConditionRegistry;
+    $registry->register(new DateRange);
+    $registry->register(new CampaignParameter);
+
+    config()->set('aether-targeted-content.conditions.disabled', $disabled);
+
+    // Expect the enabled handles, and no exception
+    expect(array_keys($registry->enabled()))->toBe($expected);
+})->with([
+    'a handle' => ['date_range', ['campaign_parameter']],
+    'null' => [null, ['date_range', 'campaign_parameter']],
+    'a number' => [3, ['date_range', 'campaign_parameter']],
+]);
+
 it('treats a config without a disabled list as nothing disabled', function (): void {
     // Publish a conditions section with no disabled key
     $registry = new ConditionRegistry;

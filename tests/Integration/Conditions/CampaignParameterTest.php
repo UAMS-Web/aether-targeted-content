@@ -36,6 +36,7 @@ it('does not match settings that are missing, empty or not text', function (arra
     'empty parameter' => [['parameter' => '', 'value' => 'spring']],
     'parameter not text' => [['parameter' => ['utm_campaign'], 'value' => 'spring']],
     'missing value' => [['parameter' => 'utm_campaign']],
+    'missing value and missing parameter' => [['parameter' => 'utm_medium']],
     'value not text' => [['parameter' => 'utm_campaign', 'value' => ['spring']]],
 ]);
 

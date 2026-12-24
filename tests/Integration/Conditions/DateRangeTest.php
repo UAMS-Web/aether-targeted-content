@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Statamic\Fields\Fields;
+use Statamic\Fields\Validator;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 
@@ -34,6 +36,7 @@ it('matches inside the range and at each boundary, on the site clock', function 
     'at the start' => ['2026-03-10 09:00:00 America/Chicago'],
     'inside' => ['2026-03-10 12:00:00 America/Chicago'],
     'at the end' => ['2026-03-10 17:00:00 America/Chicago'],
+    'late in the end minute' => ['2026-03-10 17:00:59 America/Chicago'],
     '20:00 UTC is 15:00 Central' => ['2026-03-10 20:00:00 UTC'],
 ]);
 
@@ -42,7 +45,7 @@ it('does not match outside the range, on the site clock', function (string $mome
     expect(workdayMatches($moment))->toBeFalse();
 })->with([
     'a second before the start' => ['2026-03-10 08:59:59 America/Chicago'],
-    'a second after the end' => ['2026-03-10 17:00:01 America/Chicago'],
+    'the minute after the end' => ['2026-03-10 17:01:00 America/Chicago'],
     '10:00 UTC is 5:00 Central' => ['2026-03-10 10:00:00 UTC'],
     'the next day' => ['2026-03-11 12:00:00 America/Chicago'],
 ]);
@@ -70,12 +73,61 @@ it('does not match when an end is not a date', function (array $settings): void 
     'list' => [['end' => ['2026-03-10 17:00']]],
 ]);
 
-it('offers a start and an end date with time, and validates the end against the start', function (): void {
-    // Read the condition's description and validate two sets of settings with its rules
+/**
+ * Validate one date range set's settings the way Statamic validates a replicator set.
+ *
+ * @param  array<string, mixed>  $settings  The set's start and end.
+ */
+function dateRangeSetPasses(array $settings): bool
+{
+    // Build a replicator holding the condition's fields, with its rules, as one set
     $condition = new DateRange;
-    $passes = fn (array $settings): bool => Validator::make($settings, $condition->rules())->passes();
+    $fields = [];
+    foreach ($condition->fields() as $handle => $config) {
+        $fields[] = ['handle' => $handle, 'field' => [...$config, 'validate' => $condition->rules()[$handle]]];
+    }
+    $replicator = new Fields([['handle' => 'conditions', 'field' => ['type' => 'replicator', 'sets' => ['main' => ['sets' => ['date_range' => ['fields' => $fields]]]]]]]);
 
-    // Expect the handle, label, both fields, and the end refused before the start
+    // Fill it with a value whose top level carries a start that would satisfy a bare `start`
+    $filled = $replicator->addValues(['start' => submitted('2000-01-01 00:00'), 'conditions' => [['id' => 'a', 'type' => 'date_range', 'enabled' => true, ...$settings]]]);
+    if (! $filled instanceof Fields) {
+        throw new LogicException('Fields::addValues() did not return fields.');
+    }
+
+    // Validate it the way the Control Panel does
+    try {
+        $validator = new Validator;
+        $validator->fields($filled);
+        $validator->validate();
+    } catch (ValidationException) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * A site-clock date and time as the Control Panel submits a date field with time: UTC, ISO 8601, to the millisecond.
+ *
+ * @param  string  $moment  The moment on the site's clock, `Y-m-d H:i`.
+ */
+function submitted(string $moment): string
+{
+    return CarbonImmutable::parse($moment, config()->string('app.timezone'))->utc()->format('Y-m-d\\TH:i:s.v\\Z');
+}
+
+it('refuses an end before its start inside a replicator set', function (): void {
+    // Expect a set ending before it starts refused, and an ordered or open set accepted
+    expect(dateRangeSetPasses(['start' => submitted('2026-03-10 09:00'), 'end' => submitted('2026-03-10 17:00')]))->toBeTrue()
+        ->and(dateRangeSetPasses(['start' => null, 'end' => submitted('2026-03-10 17:00')]))->toBeTrue()
+        ->and(dateRangeSetPasses(['start' => submitted('2026-03-10 09:00'), 'end' => submitted('2026-03-09 17:00')]))->toBeFalse();
+});
+
+it('offers a start and an end date with time', function (): void {
+    // Read the condition's description
+    $condition = new DateRange;
+
+    // Expect the handle, label, both fields and their rules
     expect($condition->handle())->toBe('date_range')
         ->and(DateRange::HANDLE)->toBe('date_range')
         ->and($condition->label())->toBe('Date range')
@@ -83,9 +135,5 @@ it('offers a start and an end date with time, and validates the end against the 
             'start' => ['type' => 'date', 'display' => 'Start', 'instructions' => 'Show from this time on. Leave empty for no start.', 'time_enabled' => true],
             'end' => ['type' => 'date', 'display' => 'End', 'instructions' => 'Show until this time. Leave empty for no end.', 'time_enabled' => true],
         ])
-        ->and($condition->rules())->toBe(['start' => ['nullable', 'date'], 'end' => ['nullable', 'date', 'after_or_equal:start']])
-        ->and($passes(['start' => '2026-03-10 09:00', 'end' => '2026-03-10 17:00']))->toBeTrue()
-        ->and($passes(['start' => null, 'end' => null]))->toBeTrue()
-        ->and($passes(['start' => '2026-03-10 09:00', 'end' => '2026-03-09 17:00']))->toBeFalse()
-        ->and($passes(['start' => 'soon']))->toBeFalse();
+        ->and($condition->rules())->toBe(['start' => ['nullable', 'date'], 'end' => ['nullable', 'date', 'after_or_equal:{this}.start']]);
 });

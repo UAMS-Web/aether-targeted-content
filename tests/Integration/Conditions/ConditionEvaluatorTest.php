@@ -68,10 +68,10 @@ it('stops at the first entry that decides the row', function (): void {
     expect($condition->calls)->toHaveCount(2);
 });
 
-it('passes an entry its settings without its type', function (): void {
-    // Evaluate one entry carrying two settings
+it('passes an entry its settings without the replicator keys', function (): void {
+    // Evaluate one entry carrying two settings beside the replicator's type, id and enabled
     $condition = new FixedCondition;
-    fixedEvaluator($condition)->matches(visitContext(), Combinator::All, [['type' => 'fixed', 'result' => true, 'extra' => 'x']]);
+    fixedEvaluator($condition)->matches(visitContext(), Combinator::All, [['id' => 'abc', 'type' => 'fixed', 'enabled' => true, 'result' => true, 'extra' => 'x']]);
 
     // Expect the settings alone
     expect($condition->calls)->toBe([['result' => true, 'extra' => 'x']]);
@@ -102,4 +102,20 @@ it('reads its combinators from the stored values all and any', function (): void
     expect(Combinator::from('all'))->toBe(Combinator::All)
         ->and(Combinator::from('any'))->toBe(Combinator::Any)
         ->and(Combinator::cases())->toHaveCount(2);
+});
+
+it('leaves out the entries the editor turned off', function (): void {
+    // Turn off a matching entry and a failing one
+    $condition = new FixedCondition;
+    $evaluator = fixedEvaluator($condition);
+    $offYes = ['type' => 'fixed', 'enabled' => false, 'result' => true];
+    $offNo = ['type' => 'fixed', 'enabled' => false, 'result' => false];
+    $no = ['type' => 'fixed', 'result' => false];
+
+    // Expect a turned-off match not to carry any, a turned-off miss not to fail all, a row of only turned-off entries to match, and no call for any of them
+    expect($evaluator->matches(visitContext(), Combinator::Any, [$offYes, $no]))->toBeFalse()
+        ->and($evaluator->matches(visitContext(), Combinator::All, [$offNo, ['type' => 'fixed', 'result' => true]]))->toBeTrue()
+        ->and($evaluator->matches(visitContext(), Combinator::All, [$offNo]))->toBeTrue()
+        ->and($evaluator->matches(visitContext(), Combinator::Any, [$offNo, $offNo]))->toBeTrue()
+        ->and(array_column($condition->calls, 'result'))->toBe([false, true]);
 });
