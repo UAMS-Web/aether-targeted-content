@@ -231,3 +231,23 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Residual.** None known: a site's block that uses `nocache` inside a variant is now refused rather than unchecked.
 
 **Companion.** `UAMS-Web/aether-targeted-content#41`, a follow-up to `UAMS-Web/aether-targeted-content#35`.
+
+## 2026-12-24: The matching row reaches the visitor through a hybrid, built in the browser first (#7)
+
+**Decision.** Option 3 on #7, the hybrid, chosen by the project owner:
+- Cache-safe conditions (date range, campaign parameter, and device class from a signal safe to cache on) are decided in the visitor's browser, so the page keeps its static cache.
+- Conditions that need the server (signed-in state, role, region) put that block alone on an uncached render.
+- Row content may never be private, because the browser path ships every row it can decide to every visitor.
+
+**Why.**
+- A statically cached page is the same HTML for every visitor, so a choice made on the server would be frozen into the cache for the first visitor's match.
+- The common case, the cache-safe conditions, keeps static caching, and the server path is paid for only by a block whose editor chose a condition that needs it.
+
+**Rejected.**
+- Server-side for every block, which gives up static caching wherever the block is used.
+- Client-side only, which cannot decide role or region.
+
+**Residual.** The cost of the uncached path on a given site is not measured, and the cache-safe list may need to grow once editors choose conditions.
+
+**Companion.** `UAMS-Web/aether-targeted-content#7`; built by `UAMS-Web/aether-targeted-content#31` (the browser path) and `UAMS-Web/aether-targeted-content#32` (the server path).
+
