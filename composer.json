@@ -1,6 +1,7 @@
 {
     "name": "uams-web/aether-targeted-content",
     "description": "A Statamic page builder block that shows different content to a visitor depending on display conditions.",
+    "license": "MIT",
     "keywords": [
         "statamic",
         "statamic-addon",
