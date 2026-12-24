@@ -60,6 +60,12 @@ it('does not match a visit with no readable referring host', function (?string $
     'a referrer with no host' => ['https:///path'],
 ]);
 
+it('reads a host of only a dot as no host, in the referrer and in an entry', function (): void {
+    // Expect a dot-only referrer not to match a dot-only entry under either match
+    expect(new Referrer()->matches(referredFrom('https://./'), ['hosts' => ['.'], 'match' => 'exact']))->toBeFalse()
+        ->and(new Referrer()->matches(referredFrom('https://./'), ['hosts' => ['.'], 'match' => 'domain']))->toBeFalse();
+});
+
 it('does not match settings that are missing or unreadable, and skips an unreadable entry', function (array $settings, bool $expected): void {
     // Expect the settings to decide
     expect(new Referrer()->matches(referredFrom('https://www.google.com/'), stringKeyed($settings)))->toBe($expected);
@@ -69,6 +75,7 @@ it('does not match settings that are missing or unreadable, and skips an unreada
     'an empty list' => [['hosts' => [], 'match' => 'domain'], false],
     'no match setting' => [['hosts' => ['google.com']], false],
     'an unknown match setting' => [['hosts' => ['google.com'], 'match' => 'suffix'], false],
+    'a match setting that only loosely equals one' => [['hosts' => ['www.google.com'], 'match' => true], false],
     'unreadable entries before a readable one' => [['hosts' => [['google.com'], '', '   ', 'google.com'], 'match' => 'domain'], true],
     'only unreadable entries' => [['hosts' => [['google.com'], ''], 'match' => 'domain'], false],
 ]);

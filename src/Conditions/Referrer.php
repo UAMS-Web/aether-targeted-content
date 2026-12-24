@@ -117,7 +117,7 @@ final class Referrer implements Condition
     }
 
     /**
-     * The lower-case host of a URL or a bare host name, or null when it has none.
+     * The lower-case host of a URL or a bare host name, without a trailing dot, or null when it has none.
      *
      * @param  ?string  $value  A URL such as `https://www.google.com/search?q=x`, or a host such as `google.com`.
      */
@@ -127,10 +127,13 @@ final class Referrer implements Condition
         $value = trim((string) $value);
         $url = str_contains($value, '://') ? $value : 'http://'.$value;
         $host = parse_url($url, PHP_URL_HOST);
-        if (! \is_string($host) || $host === '') {
+        if (! \is_string($host)) {
             return null;
         }
 
-        return rtrim(strtolower($host), '.');
+        // Drop the root's trailing dot; a host of dots alone is no host
+        $host = rtrim(strtolower($host), '.');
+
+        return $host === '' ? null : $host;
     }
 }

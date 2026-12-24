@@ -49,10 +49,8 @@ enum DeviceClass: string
      */
     public static function fromUserAgent(?string $userAgent): ?self
     {
-        // An empty agent names no device
-        if ($userAgent === null || trim($userAgent) === '') {
-            return null;
-        }
+        // Read a missing agent as an empty one, which carries no token and so names no device
+        $userAgent = (string) $userAgent;
 
         // A television's agent also carries tablet and desktop tokens, so it is set aside first
         if (preg_match(self::TELEVISION, $userAgent) === 1) {

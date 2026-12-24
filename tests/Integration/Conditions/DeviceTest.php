@@ -79,6 +79,7 @@ it('does not match settings that are missing or not a list', function (array $se
     'an empty list' => [['devices' => []]],
     'a string' => [['devices' => 'desktop']],
     'a value no class has' => [['devices' => ['Desktop', 'laptop']]],
+    'a value that only loosely equals a class' => [['devices' => [true]]],
 ]);
 
 it('offers the three devices as checkboxes, at least one required, and is cache safe', function (): void {
