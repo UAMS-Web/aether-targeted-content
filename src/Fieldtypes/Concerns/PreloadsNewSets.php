@@ -22,28 +22,30 @@ trait PreloadsNewSets
     /**
      * The replicator's preload, with `new` and `defaults` filled whatever the parent.
      *
-     * @return mixed The meta the Control Panel reads.
+     * Statamic calls a fieldtype's preload only for a field, so the field is always set.
+     *
+     * @return array{existing: mixed, new: mixed, defaults: mixed, collapsed: mixed} The meta the Control Panel reads.
      */
     #[\Override]
-    public function preload()
+    public function preload(): array
     {
         // Keep the replicator's meta as it is when it already holds the new sets
+        /** @var array{existing: mixed, new: mixed, defaults: mixed, collapsed: mixed} $meta */
         $meta = parent::preload();
-        $field = $this->field();
-        if (! is_array($meta) || $meta['new'] !== null || ! $field instanceof Field) {
+        if ($meta['new'] !== null) {
             return $meta;
         }
 
         // Preload a copy of the field with no parent, for which the replicator always includes them
+        /** @var Field $field */
+        $field = $this->field();
         $detached = clone $field;
         $detached->setParent(null);
 
+        /** @var self $copy */
         $copy = $detached->fieldtype();
-        $unsaved = $copy instanceof self ? $copy->preload() : null;
-        if (! is_array($unsaved)) {
-            return $meta;
-        }
+        $unsaved = $copy->preload();
 
-        return [...$meta, 'new' => $unsaved['new'] ?? null, 'defaults' => $unsaved['defaults'] ?? null];
+        return [...$meta, 'new' => $unsaved['new'], 'defaults' => $unsaved['defaults']];
     }
 }

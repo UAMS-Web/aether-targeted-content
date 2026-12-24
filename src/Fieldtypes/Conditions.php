@@ -49,6 +49,9 @@ class Conditions extends Replicator
      *
      * @var bool
      */
+    // A property default holds no executable line, so coverage reports it uncovered although
+    // tests/Integration/BlockFieldsetTest.php pins the value.
+    // @pest-mutate-ignore: FalseToTrue
     protected $selectable = false;
 
     /**

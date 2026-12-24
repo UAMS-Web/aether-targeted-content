@@ -305,6 +305,7 @@ it('removes only the block from grouped sets and keeps anything that is not a se
     'a group kept' => [['text' => ['sets' => ['a' => []]]], ['text' => ['sets' => ['a' => []]]]],
     'a group with no sets list' => [['loose' => ['display' => 'Loose']], ['loose' => ['display' => 'Loose']]],
     'a value that is not a group' => [['odd' => 'x'], ['odd' => 'x']],
+    'a loose value before a set group' => [['odd' => 'x', 'text' => ['sets' => [ServiceProvider::BLOCK => [], 'a' => []]]], ['odd' => 'x', 'text' => ['sets' => ['a' => []]]]],
 ]);
 
 it("answers the page builder's config for a fieldtype with no field", function (): void {
@@ -326,6 +327,7 @@ it("offers one condition set per enabled condition, with each condition's fields
 
     expect(array_keys($sets))->toBe(['conditions'])
         ->and(array_keys(arrayAt($sets, 'conditions.sets')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(dig($sets, 'conditions.display'))->toBe('Conditions')
         ->and(dig($sets, 'conditions.sets.'.DateRange::HANDLE.'.display'))->toBe('Date range')
         ->and(dig($sets, 'conditions.sets.'.DateRange::HANDLE.'.fields'))->toBe([
             ['handle' => 'start', 'field' => [...$dateRange->fields()['start'], 'validate' => $dateRange->rules()['start']]],
@@ -549,7 +551,8 @@ it('preloads each new set on a saved parent, where the stock replicator leaves t
         ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_variants', ['sets' => $variantSets]), 'new')))->toBe(['variant'])
         ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'new')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
         ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'defaults')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
-        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_blocks'), 'new')))->toBe([FIXTURE_BLOCK]);
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_blocks'), 'new')))->toBe([FIXTURE_BLOCK])
+        ->and(array_keys(savedPreload('aether_targeted_content_conditions')))->toBe(['existing', 'new', 'defaults', 'collapsed']);
 });
 
 it('keeps the replicator preload as it is on a parent with no saved blueprint', function (): void {
