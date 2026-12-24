@@ -66,6 +66,8 @@ final class MissingConditions
             }
 
             // Log it unless it was logged within the hour, naming the handle and the page's path
+            // `isset()` reads any value but null as set, so the value stored is not observable
+            // @pest-mutate-ignore: TrueToFalse
             $this->logged[$type] = true;
             if (Cache::add('aether-targeted-content.missing-condition.'.sha1($type), true, self::QUIET_SECONDS)) {
                 Log::warning('Targeted Content left out a variant row naming a condition that is not registered or is turned off.', [
@@ -90,7 +92,8 @@ final class MissingConditions
             return $request->path();
         }
 
-        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+        $path = parse_url($url, PHP_URL_PATH);
+        $path = \is_string($path) ? trim($path, '/') : '';
 
         return $path === '' ? '/' : $path;
     }

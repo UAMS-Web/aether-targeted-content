@@ -444,7 +444,9 @@ it('logs a condition that is not registered once, from a block on either path, a
     // Watch the log, and render both for one visit
     $conditions = [];
     Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$conditions): void {
-        $conditions[] = $event->context['condition'] ?? null;
+        if (\array_key_exists('condition', $event->context)) {
+            $conditions[] = $event->context['condition'];
+        }
     });
     visiting('/campaigns/monday?utm_campaign=spring');
     $html = renderedPage($browser).renderedPage($server);
@@ -466,7 +468,9 @@ it('logs a condition that is not registered once, however many visits render a s
     // Watch the log, and render it for three visits, each its own request, as its uncached region is
     $conditions = [];
     Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$conditions): void {
-        $conditions[] = $event->context['condition'] ?? null;
+        if (\array_key_exists('condition', $event->context)) {
+            $conditions[] = $event->context['condition'];
+        }
     });
     foreach (['/one', '/two', '/three'] as $uri) {
         app()->forgetScopedInstances();

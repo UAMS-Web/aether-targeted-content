@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use UAMSWeb\Aether\TargetedContent\Delivery\MissingConditions;
 
@@ -23,7 +24,10 @@ function missingWarnings(): ArrayObject
     /** @var ArrayObject<int, array{string, mixed, mixed}> $warnings */
     $warnings = new ArrayObject;
     Event::listen(MessageLogged::class, static function (MessageLogged $event) use ($warnings): void {
-        $warnings[] = [$event->level, $event->context['condition'] ?? null, $event->context['path'] ?? null];
+        // Only this add-on's warning; the framework may log deprecations on older dependencies
+        if (str_starts_with($event->message, 'Targeted Content left out a variant row naming a condition')) {
+            $warnings[] = [$event->level, $event->context['condition'] ?? null, $event->context['path'] ?? null];
+        }
     });
 
     return $warnings;
@@ -79,7 +83,7 @@ it('keeps a logged handle quiet in later requests for an hour, then logs it agai
 
     // Clear the scoped instances, as the framework does between requests, just inside the hour
     app()->forgetScopedInstances();
-    $this->travel(MissingConditions::QUIET_SECONDS - 1)->seconds();
+    $this->travel(3599)->seconds();
     app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
     $quiet = count($warnings);
 
@@ -106,6 +110,8 @@ it("logs the page's path for Statamic's uncached-region request", function (stri
 })->with([
     'a page' => ['http://localhost/campaigns/monday/?email=someone%40example.test', 'campaigns/monday'],
     'the home page' => ['http://localhost/?utm_campaign=spring', '/'],
+    'an address with no path' => ['http://localhost', '/'],
+    'an address that cannot be read' => ['http:///campaigns', '/'],
 ]);
 
 it('reads the path from the request itself on any other route', function (): void {
@@ -133,3 +139,26 @@ it('logs nothing for a registered condition, one turned off on the row, or an un
     'conditions that are not a list' => [['match' => 'all', 'conditions' => 'weekday']],
     'no conditions' => [['match' => 'all']],
 ]);
+
+it('looks past an entry turned off on the row to the missing condition after it', function (): void {
+    $warnings = missingWarnings();
+
+    app(MissingConditions::class)->report(rowNaming([['type' => 'moon_phase', 'enabled' => false], ['type' => 'weekday']]));
+
+    expect(array_column($warnings->getArrayCopy(), 1))->toBe(['weekday']);
+});
+
+it("holds the quiet hour under the add-on's own cache key", function (): void {
+    app(MissingConditions::class)->report(rowNaming([['type' => 'weekday']]));
+
+    expect(Cache::get('aether-targeted-content.missing-condition.'.sha1('weekday')))->toBeTrue();
+});
+
+it('gives one instance to a request, and a new one to the next', function (): void {
+    $first = app(MissingConditions::class);
+    $again = app(MissingConditions::class);
+    app()->forgetScopedInstances();
+
+    expect($again)->toBe($first)
+        ->and(app(MissingConditions::class))->not->toBe($first);
+});
