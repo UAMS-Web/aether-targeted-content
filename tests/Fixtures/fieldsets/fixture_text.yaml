@@ -1,0 +1,10 @@
+# A stand-in for another add-on's page builder block, registered by the block fieldset tests.
+title: 'Fixture text block'
+fields:
+  -
+    handle: heading
+    field:
+      type: text
+      display: Heading
+      validate:
+        - required

@@ -86,3 +86,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#5`.
 
+## 2026-12-24: The block stores variants and default content, through two fieldtypes of its own (#6)
+
+**Decision.** The Targeted Content block's fieldset holds `variants` (a replicator whose one set, `variant`, holds `label`, `match`, `conditions` and `content`) and a required `default_content`. `conditions` is the fieldtype `aether_targeted_content_conditions`, a replicator whose sets are built from the enabled conditions each time its config is read, with each condition's `rules()` added to its fields' `validate`. `content` and `default_content` are `aether_targeted_content_blocks`, a subclass of the page builder's fieldtype that drops the Targeted Content block from the registry's sets, and adds `NoNestedTargetedContent`, a rule that refuses a set whose `type` is the block at any depth of the value. `match` stores the `Combinator` values, `all` and `any`.
+
+**Why.** A condition another add-on registers, or one a later ticket adds, appears without a fieldset change, and stored entries keep their handles. Hiding the block from the picker is not enough: Statamic validates a set whose type its field does not offer against no fields, so a pasted or posted nested block would be saved without the rule, and a block inside another block's own replicator would pass a check of the top level only.
+
+**Rejected.** Listing the conditions' fields in the fieldset by hand, which every new condition would have to edit. A page builder option for excluding blocks, which would be a change to `aether-page-builder` for one consumer. Leaving `default_content` optional, which the ticket rules out: a visitor no variant matches must see something.
+
+**Companion.** `UAMS-Web/aether-targeted-content#6`.
+

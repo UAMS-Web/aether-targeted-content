@@ -1,4 +1,77 @@
-# The Targeted Content block's fields. A placeholder for now: the condition rows and the
-# content each row shows are added by later tickets, so the block offers no field yet.
+# The Targeted Content block's fields. The handles below are what entries store, so renaming one
+# orphans stored content: they are listed in docs/wiki/Reference.md and pinned by
+# tests/Integration/BlockFieldsetTest.php. A new condition adds a set to `conditions`
+# (built from the condition registry), never a field here.
 title: 'UAMSWeb Block, Targeted Content'
-fields: []
+fields:
+  -
+    handle: variants
+    field:
+      type: replicator
+      display: Variants
+      instructions: 'Rows are checked from top to bottom, and the first row whose conditions match is shown. A visitor no row matches sees the default content below.'
+      button_label: 'Add variant'
+      collapse: true
+      localizable: false
+      sets:
+        variants:
+          display: Variants
+          sets:
+            variant:
+              display: Variant
+              icon: target-aim
+              fields:
+                -
+                  handle: label
+                  field:
+                    type: text
+                    display: Label
+                    instructions: 'A name for this variant, shown to editors only.'
+                    validate:
+                      - required
+                    localizable: false
+                -
+                  handle: match
+                  field:
+                    type: button_group
+                    display: Match
+                    instructions: 'Show this variant when all of its conditions match, or when any one does. A variant with no conditions always matches.'
+                    options:
+                      all: 'All conditions'
+                      any: 'Any condition'
+                    default: all
+                    validate:
+                      - required
+                      - 'in:all,any'
+                    localizable: false
+                    replicator_preview: false
+                -
+                  handle: conditions
+                  field:
+                    type: aether_targeted_content_conditions
+                    display: Conditions
+                    button_label: 'Add condition'
+                    localizable: false
+                    replicator_preview: false
+                -
+                  handle: content
+                  field:
+                    type: aether_targeted_content_blocks
+                    display: Content
+                    instructions: 'What a visitor sees when this variant is the first to match.'
+                    button_label: 'Add block'
+                    collapse: true
+                    localizable: false
+                    replicator_preview: false
+  -
+    handle: default_content
+    field:
+      type: aether_targeted_content_blocks
+      display: 'Default content'
+      instructions: 'What a visitor sees when no variant matches. Required.'
+      button_label: 'Add block'
+      collapse: true
+      localizable: false
+      replicator_preview: false
+      validate:
+        - required
