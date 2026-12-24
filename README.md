@@ -5,8 +5,9 @@ A Statamic add-on (`uams-web/aether-targeted-content`) that adds a page builder 
 ## What it holds
 
 - The Targeted Content page builder block, `uamsweb_block_targeted_content`, registered with [the page builder](https://github.com/UAMS-Web/aether-page-builder) in its Interactive group. Its fieldset is served as `aether-targeted-content::uamsweb_block_targeted_content` and is a placeholder with no fields yet.
+- The display conditions a row can carry, each a class implementing `UAMSWeb\Aether\TargetedContent\Conditions\Condition` and registered by handle on the `ConditionRegistry` the provider binds. Two ship: `date_range` (a start and an end, both inclusive and either optional, read on the site's clock, `app.timezone`) and `campaign_parameter` (a named query parameter equal to a value, exactly). A row's conditions combine under `all` or `any`, a row with none always matches, and an entry naming an unknown or turned-off condition does not match. A condition reads only a `VisitContext`: the query parameters, the referrer, the user agent, a configured region header, the time and the user's role handles.
 
-The conditions, the block's fields and how the matching row reaches the visitor are not built yet; they are tracked in this repository's issues.
+The block's fields, the remaining conditions and how the matching row reaches the visitor are not built yet; they are tracked in this repository's issues.
 
 ## Requirements
 
@@ -30,6 +31,12 @@ Two settings keep the block out of the page builder's picker. Either one is enou
 
 - `aether-targeted-content.register_block` set to `false` leaves the block unregistered.
 - The page builder's `aether-page-builder.blocks.disabled` list naming `uamsweb_block_targeted_content` hides the registered block.
+
+`aether-targeted-content.conditions.disabled` lists conditions to turn off by handle. A site adds a condition of its own by registering it from a service provider's `boot()`:
+
+```php
+app(\UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry::class)->register(new MyCondition);
+```
 
 ## License
 

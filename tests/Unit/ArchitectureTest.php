@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
+use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
+use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
+use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\ArchViolation;
 
 /**
@@ -24,3 +28,12 @@ arch('the add-on ships no debugging or process-ending call')
 arch('the call check sees a debugging call where one is made')
     ->expect(ArchViolation::class)
     ->toUse('var_dump');
+
+arch('the visit context is a final, readonly value object')
+    ->expect(VisitContext::class)
+    ->toBeFinal()
+    ->toBeReadonly();
+
+arch('every shipped condition implements the condition contract')
+    ->expect([DateRange::class, CampaignParameter::class])
+    ->toImplement(Condition::class);
