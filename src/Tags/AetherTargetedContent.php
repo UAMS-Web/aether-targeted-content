@@ -84,6 +84,8 @@ class AetherTargetedContent extends Tags
         $entries = [];
         foreach ($conditions as $entry) {
             if (\is_array($entry)) {
+                // A stored entry's keys are all names, so the filter only states that for the type
+                // @pest-mutate-ignore: UnwrapArrayFilter
                 $entries[] = array_filter($entry, \is_string(...), ARRAY_FILTER_USE_KEY);
             }
         }
@@ -92,16 +94,13 @@ class AetherTargetedContent extends Tags
     }
 
     /**
-     * The block's rows, from the `variants` parameter.
+     * The block's rows, from the `variants` parameter. A field's `Value` iterates its rows itself.
      *
      * @return iterable<mixed>
      */
     private function rows(): iterable
     {
         $variants = $this->params->get('variants');
-        if ($variants instanceof Value) {
-            $variants = $variants->value();
-        }
 
         return is_iterable($variants) ? $variants : [];
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Statamic\Fields\Value;
 use Statamic\Fields\Values;
+use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
+use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Tags\AetherTargetedContent;
 
 /**
@@ -62,6 +64,7 @@ it('keeps a block on the browser path when no row needs the server', function (m
     'rows that need nothing' => [[augmentedRow('a', null), augmentedRow('b', campaignPlan('spring'))]],
     'no rows' => [[]],
     'no parameter' => [null],
+    'an empty field' => [new Value(null)],
     'a row flag that is not a boolean' => [[new Values(['needs_server' => 'yes'])]],
 ]);
 
@@ -127,3 +130,23 @@ it('reads the request itself on any other route', function (): void {
     // Expect the request's own query to decide
     expect(targetedTag([augmentedRow('spring', campaignPlan('spring'))])->pick()['matched'])->toBeFalse();
 });
+
+it("reads the visitor's country from the configured header", function (?string $country, bool $matched): void {
+    // Configure the edge's country header, and visit with or without it
+    config()->set('aether-targeted-content.region.country_header', 'CF-IPCountry');
+    app(ConditionRegistry::class)->register(new Region);
+    $request = Request::create('/');
+    if ($country !== null) {
+        $request->headers->set('CF-IPCountry', $country);
+    }
+
+    app()->instance('request', $request);
+    $plan = ['match' => 'all', 'conditions' => [['id' => 'c-1', 'type' => Region::HANDLE, 'enabled' => true, 'countries' => ['USA']]]];
+
+    // Expect the region row only for a visit from the United States
+    expect(targetedTag([augmentedRow('us', $plan, true)])->pick()['matched'])->toBe($matched);
+})->with([
+    'from the United States' => ['US', true],
+    'from Canada' => ['CA', false],
+    'with no header' => [null, false],
+]);

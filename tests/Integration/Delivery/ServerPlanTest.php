@@ -132,3 +132,12 @@ it('skips a stored entry that is not a set', function (): void {
     expect(serverPlan()->row(['match' => 'all', 'conditions' => ['signed_in', serverCondition(SignedIn::HANDLE, ['state' => 'guest'])]]))
         ->toBe(['match' => 'all', 'conditions' => [serverCondition(SignedIn::HANDLE, ['state' => 'guest'])]]);
 });
+
+it('reads a condition stored without its switch as left on', function (): void {
+    // Store a signed-in condition with no `enabled` key
+    $entry = ['id' => 'c-1', 'type' => SignedIn::HANDLE, 'state' => 'signed_in'];
+
+    // Expect the row on the server path, planned with that condition
+    expect(serverPlan()->needsServer(['match' => 'all', 'conditions' => [$entry]]))->toBeTrue()
+        ->and(serverPlan()->row(['match' => 'all', 'conditions' => [$entry]]))->toBe(['match' => 'all', 'conditions' => [$entry]]);
+});

@@ -27,6 +27,7 @@ use UAMSWeb\Aether\TargetedContent\Fieldtypes\TargetedBlocks;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Variants;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\FixedBrowserCondition;
+use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\FixedCondition;
 
 /** The handle of the stand-in for another add-on's block. */
 /**
@@ -381,11 +382,15 @@ it('marks a site condition by its path: uncached when it needs the server, and n
     $registry->register(new FixedBrowserCondition('weekday'));
     $registry->register(new FixedBrowserCondition('membership', cacheSafe: false));
 
+    // And, in a registry without the shipped conditions, one under a browser handle the script cannot read
+    $registry->register(new FixedCondition('device'));
+
     $sets = Conditions::sets($registry);
 
-    // Expect the first not shown and the second uncached
+    // Expect the first and the last not shown, and the second uncached
     expect(dig($sets, 'conditions.sets.weekday.display'))->toEndWith(' (not shown yet)')
-        ->and(dig($sets, 'conditions.sets.membership.display'))->toEndWith(' (uncached)');
+        ->and(dig($sets, 'conditions.sets.membership.display'))->toEndWith(' (uncached)')
+        ->and(dig($sets, 'conditions.sets.device.display'))->toEndWith(' (not shown yet)');
 });
 
 it('leaves a disabled condition out of the condition sets, and offers no group when none is enabled', function (): void {
