@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\View;
+use Illuminate\View\FileViewFinder;
 use Statamic\Facades\Addon;
 use Statamic\Facades\Fieldset;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
@@ -37,7 +39,10 @@ it('publishes the browser script to the public vendor directory the view loads i
     $paths = ServiceProvider::pathsToPublish(null, 'aether-targeted-content');
 
     // Find where the front-end folder publishes, beside the Control Panel build
-    $destinations = array_combine(array_map(realpath(...), array_keys($paths)), array_values($paths));
+    $destinations = [];
+    foreach ($paths as $source => $destination) {
+        $destinations[(string) realpath($source)] = $destination;
+    }
 
     // Expect it to publish where the script tag points
     expect($destinations[realpath(__DIR__.'/../../resources/frontend')] ?? null)->toBe(public_path('vendor/aether-targeted-content/frontend'))
@@ -46,9 +51,11 @@ it('publishes the browser script to the public vendor directory the view loads i
 
 it("serves the block's view as the page builder looks it up, after the host's own views", function (): void {
     // Expect the add-on's copy of the block's view, at the end of the finder's paths
-    expect(realpath(view()->getFinder()->find('page_builder/_uamsweb_block_targeted_content')))
+    $finder = View::getFinder();
+    $paths = $finder instanceof FileViewFinder ? $finder->getPaths() : [];
+    expect(realpath($finder->find('page_builder/_uamsweb_block_targeted_content')))
         ->toBe(realpath(__DIR__.'/../../resources/views/page_builder/_uamsweb_block_targeted_content.antlers.html'))
-        ->and(realpath((string) collect(view()->getFinder()->getPaths())->last()))->toBe(realpath(__DIR__.'/../../resources/views'));
+        ->and(realpath((string) end($paths)))->toBe(realpath(__DIR__.'/../../resources/views'));
 });
 
 it('registers the block on the page builder registry when the application boots', function (): void {

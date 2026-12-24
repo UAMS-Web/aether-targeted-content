@@ -49,18 +49,27 @@
     }
 
     /**
-     * The value of a query parameter as PHP reads it, or null when it is absent or a list.
+     * The value of a query parameter as the server reads it, or null when it is absent, empty or
+     * a list.
      *
-     * PHP keeps the last of repeated names, turns a dot or a space in a name into an underscore,
-     * and reads a name with brackets as a list.
+     * PHP keeps the last of repeated names. It drops a name's leading spaces, turns a dot or a
+     * space in it into an underscore, reads a name with a closed bracket as a list, turns an
+     * unclosed bracket into an underscore, and ignores a name that starts with one. Laravel's
+     * default middleware then trims the value and reads an empty one as null.
      */
     function queryValue(search, name) {
         var value = null
-        new URLSearchParams(search).forEach(function (current, key) {
+        new URLSearchParams(search).forEach(function (current, raw) {
+            var key = raw.replace(/^ +/, '')
             var open = key.indexOf('[')
-            var base = (open > 0 ? key.slice(0, open) : key).replace(/[. ]/g, '_')
+            if (key === '' || open === 0) {
+                return
+            }
+
+            var list = open > 0 && key.indexOf(']', open) > open
+            var base = (list ? key.slice(0, open) : key).replace(list ? /[. ]/g : /[. []/g, '_')
             if (base === name) {
-                value = open > 0 && key.indexOf(']', open) > open ? null : current
+                value = list ? null : current.replace(/^[\s\uFEFF\u200B\u200E]+|[\s\uFEFF\u200B\u200E]+$/g, '') || null
             }
         })
 

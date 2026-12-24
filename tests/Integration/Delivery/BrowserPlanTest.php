@@ -10,6 +10,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
 use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Delivery\BrowserPlan;
+use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\FixedBrowserCondition;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\FixedCondition;
 
@@ -79,7 +80,7 @@ it('refuses a row carrying a condition the browser cannot decide', function (arr
     // Turn the region condition on, so it is registered
     config(['aether-targeted-content.region.country_header' => 'CF-IPCountry']);
     $registry = new ConditionRegistry;
-    UAMSWeb\Aether\TargetedContent\ServiceProvider::registerConditions($registry);
+    ServiceProvider::registerConditions($registry);
 
     // Put the condition after one the browser can decide
     $row = ['match' => 'any', 'conditions' => [storedCondition(Device::HANDLE, ['devices' => ['phone']]), $condition]];
@@ -104,12 +105,28 @@ it('refuses a row whose condition the config turned off', function (): void {
 });
 
 it('refuses a row whose browser condition says it is not cache-safe', function (): void {
-    // Register a browser condition that is not cache-safe
+    // Register a browser condition that is not cache-safe, under a handle the script decides
     $registry = new ConditionRegistry;
-    $registry->register(new FixedBrowserCondition(cacheSafe: false));
+    $registry->register(new FixedBrowserCondition(Device::HANDLE, cacheSafe: false));
 
     // Expect no plan
-    expect(new BrowserPlan($registry)->row(['match' => 'all', 'conditions' => [storedCondition('fixed_browser')]]))->toBeNull();
+    expect(new BrowserPlan($registry)->row(['match' => 'all', 'conditions' => [storedCondition(Device::HANDLE)]]))->toBeNull();
+});
+
+it('refuses a row whose cache-safe browser condition is one the script does not decide', function (): void {
+    // Register a site's own browser condition, cache-safe and enabled
+    $condition = new FixedBrowserCondition;
+    $registry = new ConditionRegistry;
+    $registry->register($condition);
+
+    // Expect no plan, and the condition never asked for its settings
+    expect(new BrowserPlan($registry)->row(['match' => 'any', 'conditions' => [storedCondition('fixed_browser')]]))->toBeNull()
+        ->and($condition->calls)->toBe([]);
+});
+
+it('decides only the date range, the campaign parameter and the device in the browser', function (): void {
+    // Expect the cache-safe list the project owner chose
+    expect(BrowserPlan::BROWSER_HANDLES)->toBe(['date_range', 'campaign_parameter', 'device']);
 });
 
 it('refuses a row whose condition is cache-safe but not a browser condition', function (): void {
@@ -121,19 +138,19 @@ it('refuses a row whose condition is cache-safe but not a browser condition', fu
     expect(new BrowserPlan($registry)->row(['match' => 'all', 'conditions' => [storedCondition('fixed', ['result' => true])]]))->toBeNull();
 });
 
-it("passes a browser condition only its own settings, keyed by name", function (): void {
-    // Register a browser condition that records what it is asked about
-    $condition = new FixedBrowserCondition;
+it('passes a browser condition only its own settings, keyed by name', function (): void {
+    // Register a browser condition that records what it is asked about, under a handle the script decides
+    $condition = new FixedBrowserCondition(Device::HANDLE);
     $registry = new ConditionRegistry;
     $registry->register($condition);
 
     $plan = new BrowserPlan($registry)->row(['match' => 'all', 'conditions' => [
-        ['id' => 'c-1', 'type' => 'fixed_browser', 'enabled' => true, 'color' => 'blue', 0 => 'numbered'],
+        ['id' => 'c-1', 'type' => Device::HANDLE, 'enabled' => true, 'color' => 'blue', 0 => 'numbered'],
     ]]);
 
     // Expect the settings without the replicator's keys or a numbered key, and its answer in the plan
     expect($condition->calls)->toBe([['color' => 'blue']])
-        ->and($plan)->toBe(['match' => 'all', 'conditions' => [['type' => 'fixed_browser', 'answer' => 'yes']]]);
+        ->and($plan)->toBe(['match' => 'all', 'conditions' => [['type' => Device::HANDLE, 'answer' => 'yes']]]);
 });
 
 it('refuses a row whose match setting or condition list cannot be read', function (array $row): void {

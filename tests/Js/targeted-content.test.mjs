@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest'
 const root = new URL('../../', import.meta.url)
 const source = readFileSync(new URL('resources/frontend/targeted-content.js', root), 'utf8')
 const agents = JSON.parse(readFileSync(new URL('tests/Fixtures/user-agents.json', root), 'utf8'))
+const view = readFileSync(new URL('resources/views/page_builder/_uamsweb_block_targeted_content.antlers.html', root), 'utf8')
+const SELECTOR = '[data-aether-targeted-content]:not([data-aether-targeted-content-decided])'
 
 // 2026-03-10 12:00:30 UTC, half a minute past the minute
 const NOON = Date.UTC(2026, 2, 10, 12, 0, 30)
@@ -54,7 +56,13 @@ function run(blocks = [], { now = NOON, search = '', userAgent = WINDOWS, readyS
     const listeners = []
     const document = {
         readyState,
-        querySelectorAll: () => blocks.filter((candidate) => !candidate.hasAttribute('data-aether-targeted-content-decided')),
+        querySelectorAll(selector) {
+            if (selector !== SELECTOR) {
+                throw new Error(`unexpected selector ${selector}`)
+            }
+
+            return blocks.filter((candidate) => !candidate.hasAttribute('data-aether-targeted-content-decided'))
+        },
         importNode: (node, deep) => ({ imported: node, deep }),
         addEventListener: (type, listener) => listeners.push([type, listener]),
     }
@@ -84,14 +92,20 @@ describe('queryValue', () => {
     it.each([
         ['the value', '?utm_campaign=spring', 'spring'],
         ['the last of a repeated name', '?utm_campaign=fall&utm_campaign=spring', 'spring'],
-        ['an empty value', '?utm_campaign', ''],
+        ['nothing for an empty value', '?utm_campaign', null],
+        ['nothing for a value of spaces', '?utm_campaign=%20%20', null],
+        ['a trimmed value', '?utm_campaign=+spring%09', 'spring'],
+        ['a name with leading spaces dropped', '?%20%20utm_campaign=spring', 'spring'],
+        ['a name with an unclosed bracket as an underscore', '?utm[campaign=spring', 'spring'],
+        ['nothing for an unclosed bracket after the name', '?utm_campaign[x=spring', null],
+        ['nothing for a name that starts with a bracket', '?[utm_campaign=spring', null],
         ['a name with a dot, read with an underscore', '?utm.campaign=spring', 'spring'],
         ['a name with a space, read with an underscore', '?utm%20campaign=spring', 'spring'],
         ['nothing for a list', '?utm_campaign[]=spring', null],
         ['the value set after a list', '?utm_campaign[]=fall&utm_campaign=spring', 'spring'],
         ['nothing for a missing name', '?utm_source=spring', null],
         ['a decoded value', '?utm_campaign=spring%20sale', 'spring sale'],
-    ])('reads %s as PHP does', (name, search, expected) => {
+    ])('reads %s as the server does', (name, search, expected) => {
         expect(run().api.queryValue(search, 'utm_campaign')).toBe(expected)
     })
 })
@@ -205,5 +219,22 @@ describe('show', () => {
     it('decides blocks parsed later once the page is parsed, while it is still loading', () => {
         expect(run([], { readyState: 'loading' }).listeners.map(([type]) => type)).toEqual(['DOMContentLoaded'])
         expect(run([], { readyState: 'complete' }).listeners).toEqual([])
+    })
+})
+
+describe('the block view', () => {
+    it('carries every attribute the script reads from it', () => {
+        // The attributes the script reads, less the one it writes itself to mark a block decided
+        const read = new Set([...source.matchAll(/(?:hasAttribute|getAttribute)\('([^']+)'\)|\[(data-[a-z-]+)\]/g)].map((match) => match[1] ?? match[2]))
+        read.delete('data-aether-targeted-content-decided')
+
+        expect([...read].sort()).toEqual(['data-aether-targeted-content', 'data-aether-targeted-content-default', 'data-aether-targeted-content-variant'])
+        for (const name of read) {
+            expect(view).toMatch(new RegExp(`<[a-z]+ [^>]*\\b${name}(?=[\\s=>])`))
+        }
+    })
+
+    it('renders each row in a template', () => {
+        expect(view).toMatch(/<template data-aether-targeted-content-variant=/)
     })
 })

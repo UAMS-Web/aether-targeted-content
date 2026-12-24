@@ -8,10 +8,11 @@ namespace UAMSWeb\Aether\TargetedContent\Conditions;
  * A cache-safe condition the visitor's browser can decide.
  *
  * The block renders every row into the cached page, and the browser script
- * (`resources/frontend/targeted-content.js`) picks the row. Only a condition
- * implementing this interface goes to the browser: a row that carries any other
- * condition is left out of the page, so content behind a condition the browser
- * cannot decide never reaches it.
+ * (`resources/frontend/targeted-content.js`) picks the row. A condition goes to the
+ * browser only when it implements this interface and its handle is one the script
+ * decides (`BrowserPlan::BROWSER_HANDLES`); a row that carries any other condition is
+ * left out of the page, so content behind a condition the browser cannot decide never
+ * reaches it.
  */
 interface BrowserCondition extends Condition
 {

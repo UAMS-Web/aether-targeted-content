@@ -33,7 +33,10 @@ it('classifies a user agent as a phone, a tablet, a desktop or nothing', functio
 
     $dataset = [];
     foreach (is_array($cases) ? $cases : [] as $case) {
-        $dataset[(string) data_get($case, 'name')] = [data_get($case, 'userAgent'), data_get($case, 'class')];
+        $name = data_get($case, 'name');
+        if (is_string($name)) {
+            $dataset[$name] = [data_get($case, 'userAgent'), data_get($case, 'class')];
+        }
     }
 
     return $dataset;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\View;
 use Statamic\Facades\Fieldset;
 use Statamic\Fields\Fields;
@@ -73,17 +74,21 @@ function storedTargetedBlock(): array
 
 /**
  * The page holding the block, rendered as a host's page template renders it.
+ *
+ * @param  array<string, mixed>|null  $block  The stored block, or null for `storedTargetedBlock()`.
  */
-function renderedPage(): string
+function renderedPage(?array $block = null): string
 {
     $fields = new Fields([['handle' => 'page_builder', 'field' => ['type' => 'aether_page_builder']]]);
-    $filled = $fields->addValues(['page_builder' => [storedTargetedBlock()]]);
-    $augmented = $filled instanceof Fields ? $filled->augment()->values()->get('page_builder') : null;
+    $filled = $fields->addValues(['page_builder' => [$block ?? storedTargetedBlock()]]);
+    $augmentedFields = $filled instanceof Fields ? $filled->augment() : null;
+    $values = $augmentedFields instanceof Fields ? $augmentedFields->values() : null;
+    $augmented = $values instanceof Collection ? $values->get('page_builder') : null;
     if (! $augmented instanceof Value) {
         throw new LogicException('The page builder did not augment to a value.');
     }
 
-    return view('targeted_fixture_page', ['page_builder' => $augmented])->render();
+    return View::file(__DIR__.'/../../Fixtures/views/targeted_fixture_page.antlers.html', ['page_builder' => $augmented])->render();
 }
 
 it('renders each row the browser can decide as a template carrying its plan, in order', function (): void {
@@ -115,7 +120,7 @@ it('shows the default content outside any template, and loads the browser script
 
     // Expect the default content in its own container, after the rows, and the script last
     expect($html)->toMatch('/<div data-aether-targeted-content-default>\s*<p class="fixture-text">Welcome<\/p>\s*<\/div>\s*<\/div>\s*<script src="http:\/\/localhost\/vendor\/aether-targeted-content\/frontend\/targeted-content.js"><\/script>/')
-        ->and(strrpos($html, '</template>'))->toBeLessThan(strpos($html, 'data-aether-targeted-content-default'));
+        ->and(strrpos($html, '</template>'))->toBeLessThan((int) strpos($html, 'data-aether-targeted-content-default'));
 });
 
 it('renders the same page for every visitor', function (): void {
@@ -129,4 +134,20 @@ it('renders the same page for every visitor', function (): void {
 
     // Expect identical HTML
     expect($campaign)->toBe($plain);
+});
+
+it('carries a setting with markup characters to the browser unchanged', function (): void {
+    // Store a campaign value made of characters HTML and JSON both treat specially
+    $value = 'a&lt;b & "c" <d> \'e\' </template>';
+    $block = storedTargetedBlock();
+    $block['variants'] = [storedVariant('odd', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => $value]], [storedText('t-1', 'Odd')])];
+
+    // Read the row's plan the way a browser does: parse the page, then decode the attribute's JSON
+    $document = new DOMDocument;
+    @$document->loadHTML('<!DOCTYPE html>'.renderedPage($block));
+    $template = $document->getElementsByTagName('template')->item(0);
+    $plan = json_decode((string) $template?->getAttribute('data-aether-targeted-content-variant'), true);
+
+    // Expect the value exactly as stored
+    expect(data_get($plan, 'conditions.0.value'))->toBe($value);
 });

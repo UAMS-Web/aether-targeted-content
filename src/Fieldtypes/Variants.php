@@ -85,7 +85,7 @@ class Variants extends Replicator
                 continue;
             }
 
-            // Copy the row's values, which iterate unaugmented, and add the plan
+            // Copy the row's values, which iterate as raw values, and add the plan
             $augmented = [];
             foreach ($row as $key => $value) {
                 if (\is_string($key)) {
@@ -94,7 +94,7 @@ class Variants extends Replicator
             }
 
             $plan = $plans->row($set);
-            $augmented['browser_plan'] = $plan === null ? null : json_encode($plan, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $augmented['browser_plan'] = $plan === null ? null : json_encode($plan, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
             $rows[$index] = new Values($augmented);
         }
 

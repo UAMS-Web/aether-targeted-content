@@ -151,7 +151,7 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Decision.** Following the hybrid chosen on #7, the browser path is built first.
 - Every row the browser can decide is rendered in a `template` element carrying its plan as JSON, and the default content is rendered as usual. A plain script, published to `public/vendor/aether-targeted-content/frontend/`, loads after each block without `defer` and shows the first matching row.
-- A condition reaches the browser only by implementing `BrowserCondition`, whose `browserSettings()` normalizes its settings in PHP (a date range's ends become epoch milliseconds on the site's clock), and by being cache-safe and enabled. `date_range`, `campaign_parameter` and `device` do; `referrer` stays off the list until the project owner decides it.
+- A condition reaches the browser only when its handle is on `BrowserPlan::BROWSER_HANDLES` (`date_range`, `campaign_parameter` and `device`, the ones the script has code for), it implements `BrowserCondition`, whose `browserSettings()` normalizes its settings in PHP (a date range's ends become epoch milliseconds on the site's clock), and it is cache-safe and enabled. A site's own condition is refused even when it implements the interface. `referrer` stays off the list until the project owner decides it.
 - A row carrying any other condition is refused: left out of the page with its content. An unreadable setting becomes a `never` entry, which does not match, as on the server.
 
 **Why.**
