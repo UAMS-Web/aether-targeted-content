@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Tags;
 
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Statamic\Facades\User;
 use Statamic\Fields\Value;
@@ -14,8 +16,8 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionEvaluator;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 
 /**
- * The Targeted Content block view's helpers: the browser script's address, and the server path
- * for a block whose conditions need the server.
+ * The Targeted Content block view's helpers: the browser script's address and its rows, and the
+ * server path for a block whose conditions need the server.
  */
 class AetherTargetedContent extends Tags
 {
@@ -26,6 +28,67 @@ class AetherTargetedContent extends Tags
     public function scriptSrc(): string
     {
         return asset('vendor/aether-targeted-content/frontend/targeted-content.js');
+    }
+
+    /**
+     * A variant row for the browser: the pair's content, rendered, inside a `template` element
+     * carrying the row's plan, given as `plan`.
+     *
+     * A `template` element's content cannot be escaped, so content that closes the `template`
+     * early turns the rest of the row into live markup every visitor sees. Such a row is left
+     * out, content and all, as a row without a plan is, and a warning is logged with the row's
+     * `label` and the page's path. A balanced `template` inside the content, as Alpine's
+     * `x-if` uses, is kept.
+     */
+    public function variant(): string
+    {
+        $plan = $this->params->get('plan');
+        if (! \is_string($plan) || $plan === '') {
+            return '';
+        }
+
+        $content = (string) $this->parse();
+        if (! self::staysInside($content)) {
+            $label = $this->params->get('label');
+            Log::warning('Targeted Content left out a variant row whose content would close its `template` early.', [
+                'row' => \is_string($label) ? $label : null,
+                'path' => request()->path(),
+            ]);
+
+            return '';
+        }
+
+        return '<template data-aether-targeted-content-variant="'.htmlspecialchars($plan, ENT_QUOTES, 'UTF-8').'">'.$content.'</template>';
+    }
+
+    /**
+     * Whether rendered content stays inside a `template` element around it, as a browser parses it.
+     *
+     * Content without `</template` cannot close the element, so it is not parsed. Otherwise the
+     * content is parsed by the HTML parser inside a `template` followed by a marker whose id is
+     * random, so the content cannot forge it, and stays inside when the marker directly follows
+     * that `template`. That parser reads `noscript` content as
+     * markup, as a browser with scripts off does, while a browser with scripts on reads it as
+     * text, which can hide an end tag from the parser here; content with both is refused.
+     *
+     * @param  string  $content  The row's rendered content.
+     */
+    private static function staysInside(string $content): bool
+    {
+        if (stripos($content, '</template') === false) {
+            return true;
+        }
+
+        if (stripos($content, '<noscript') !== false) {
+            return false;
+        }
+
+        // Any length of random id keeps content from forging it
+        // @pest-mutate-ignore: DecrementInteger, IncrementInteger
+        $marker = bin2hex(random_bytes(16));
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><head></head><body><template>'.$content.'</template><i id="'.$marker.'"></i></body></html>', LIBXML_NOERROR, 'UTF-8');
+
+        return $document->getElementById($marker)?->previousSibling === $document->querySelector('body > template');
     }
 
     /**

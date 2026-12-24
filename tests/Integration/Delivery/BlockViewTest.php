@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Statamic\Auth\File\User as FileUser;
@@ -327,4 +329,48 @@ it("keeps a member's row out of the static cache, and serves a guest the default
         ->and($cached)->toContain('data-nocache=')
         ->and($cached)->not->toContain('Members only')
         ->and($cached)->not->toContain('Welcome');
+});
+
+it('leaves out a row whose content would close its template, keeping its markup out of the page', function (): void {
+    // Store a row whose block renders a raw end tag, followed by markup that would run
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('breakout', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [storedText('t-1', 'Escaped</TEMPLATE><script>leaked()</script>')]),
+        storedVariant('phones', 'any', [['id' => 'c-2', 'type' => 'device', 'enabled' => true, 'devices' => ['phone']]], [storedText('t-2', 'On the go')]),
+    ];
+
+    // Watch the log
+    $rows = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$rows): void {
+        $rows[] = $event->context['row'] ?? null;
+    });
+
+    $html = renderedPage($block);
+
+    // Expect the row gone, content and all, named in the log, and the next row and the default content kept
+    expect($rows)->toBe(['breakout'])
+        ->and($html)->not->toContain('leaked()')
+        ->and($html)->not->toContain('Escaped')
+        ->and(substr_count($html, '<template'))->toBe(1)
+        ->and($html)->toContain('<p class="fixture-text">On the go</p>')
+        ->and($html)->toContain('<p class="fixture-text">Welcome</p>');
+});
+
+it('keeps a row whose blocks use balanced templates, as Alpine does', function (): void {
+    // Store a row whose block renders an Alpine template pair
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('video', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [storedText('t-1', 'Video<template x-if="!loaded"><b>Poster</b></template><template x-if="loaded"><b>Player</b></template>')]),
+    ];
+
+    // Read the row the way a browser does
+    $document = new DOMDocument;
+    @$document->loadHTML('<!DOCTYPE html>'.renderedPage($block));
+    $rows = $document->getElementsByTagName('template');
+
+    // Expect the row kept, with both of its own templates inside it
+    expect($rows->length)->toBe(3)
+        ->and($rows->item(0)?->getAttribute('data-aether-targeted-content-variant'))->not->toBe('')
+        ->and($rows->item(0)?->textContent)->toContain('Poster')
+        ->and($rows->item(0)?->textContent)->toContain('Player');
 });

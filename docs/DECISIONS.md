@@ -188,3 +188,27 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#32`; the decision is `UAMS-Web/aether-targeted-content#7`, and the browser path `UAMS-Web/aether-targeted-content#31`.
 
+## 2026-12-24: A browser-path row whose content would close its `template` early is left out (#35)
+
+**Decision.**
+- The browser path renders each row's content first, in the `aether_targeted_content:variant` tag pair, which also writes the row's `template` element.
+- Content holding `</template` is parsed by PHP's HTML parser (`Dom\HTMLDocument`) inside a `template` followed by a marker with a random id, so content cannot forge it. The row is left out, content and all, unless the marker directly follows that `template`. A warning names the row's label and the page's path, without the query string.
+- Content holding both `<noscript` and `</template` is left out without parsing.
+- The server path is unchanged, since it uses no `template`.
+
+**Why.**
+- A `template` element's content cannot be escaped. A stray end tag closes the row early, and the rest of the row becomes live markup every visitor sees, with any scripts running.
+- A site can register a raw HTML block, and nothing would stop an editor placing it in a variant.
+- The page builder's own video and form blocks render balanced `template` pairs for Alpine's `x-if`. A plain search for `</template` would leave every such row out, and only a parse tells a balanced pair from an early close, or from a `<template>` hidden in a comment.
+- PHP's parser runs with scripting off, so it reads `noscript` content as markup, while a browser with scripting on reads it as text and can see an end tag the parser here does not.
+- A campaign link's query string can carry a visitor's details, so the log names the path without it.
+
+**Rejected.**
+- Documenting only that a raw HTML block must not be placed in a variant: the failure is a script running on every visitor's page.
+- Refusing any `</template`, which drops rows built from shipped blocks.
+- Escaping or rewriting the end tag inside the content, which changes markup the editor wrote.
+- Refusing content without `</template` that an unclosed raw-text element (`textarea`, `plaintext`) ends inside: what it swallows stays inside the `template`, hidden, so no row content leaks.
+
+**Residual.** Content filled in after the page renders, by an uncached region (`nocache`) inside a row's blocks, is not read; no shipped block uses one.
+
+**Companion.** `UAMS-Web/aether-targeted-content#35`, a follow-up to `UAMS-Web/aether-targeted-content#31`.
