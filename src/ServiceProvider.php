@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\TargetedContent;
 
+use Illuminate\Support\Facades\View;
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
@@ -70,6 +71,28 @@ class ServiceProvider extends AddonServiceProvider
 
         // Offer the block in the page builder
         self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
+
+        // Add the block's view as the last place a view is looked for, so a host copy of it wins
+        View::addLocation(__DIR__.'/../resources/views');
+    }
+
+    /**
+     * Publish the browser script that shows the matching row to
+     * `public/vendor/aether-targeted-content/frontend` (`php please install` does).
+     *
+     * The origin starts at this package's directory, because a relative one resolves against
+     * the host's. It is set here rather than in the property's default, so that a test covers it.
+     *
+     * @return $this
+     */
+    #[\Override]
+    protected function bootPublishables()
+    {
+        $this->publishables = [__DIR__.'/../resources/frontend' => 'frontend'];
+
+        parent::bootPublishables();
+
+        return $this;
     }
 
     /**

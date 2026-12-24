@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\View;
+use Illuminate\View\FileViewFinder;
 use Statamic\Facades\Addon;
 use Statamic\Facades\Fieldset;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
@@ -30,6 +32,30 @@ it('publishes its config file under the tag the README names', function (): void
     // Expect the package config to publish to the app's config directory
     expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/aether-targeted-content.php')])
         ->and(array_values($paths))->toBe([config_path('aether-targeted-content.php')]);
+});
+
+it('publishes the browser script to the public vendor directory the view loads it from', function (): void {
+    // Read the paths published under the add-on's tag
+    $paths = ServiceProvider::pathsToPublish(null, 'aether-targeted-content');
+
+    // Find where the front-end folder publishes, beside the Control Panel build
+    $destinations = [];
+    foreach ($paths as $source => $destination) {
+        $destinations[(string) realpath($source)] = $destination;
+    }
+
+    // Expect it to publish where the script tag points
+    expect($destinations[realpath(__DIR__.'/../../resources/frontend')] ?? null)->toBe(public_path('vendor/aether-targeted-content/frontend'))
+        ->and(file_exists(__DIR__.'/../../resources/frontend/targeted-content.js'))->toBeTrue();
+});
+
+it("serves the block's view as the page builder looks it up, after the host's own views", function (): void {
+    // Expect the add-on's copy of the block's view, at the end of the finder's paths
+    $finder = View::getFinder();
+    $paths = $finder instanceof FileViewFinder ? $finder->getPaths() : [];
+    expect(realpath($finder->find('page_builder/_uamsweb_block_targeted_content')))
+        ->toBe(realpath(__DIR__.'/../../resources/views/page_builder/_uamsweb_block_targeted_content.antlers.html'))
+        ->and(realpath((string) end($paths)))->toBe(realpath(__DIR__.'/../../resources/views'));
 });
 
 it('registers the block on the page builder registry when the application boots', function (): void {
