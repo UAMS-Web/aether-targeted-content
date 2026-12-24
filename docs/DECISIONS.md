@@ -125,3 +125,24 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Matching a super user under any role, which would make a role condition match every administrator previewing the page.
 
 **Companion.** `UAMS-Web/aether-targeted-content#8`; the delivery decision is `UAMS-Web/aether-targeted-content#7`.
+
+## 2026-12-24: The region condition reads the edge's headers and is offered only when they are configured (#9)
+
+**Decision.** `region` matches one or more countries and, optionally, ISO 3166-2 subdivisions. It reads only request headers named in `region.country_header` and `region.subdivision_header`, both `null` by default, and the provider registers it only while the country header is set.
+- Countries are chosen from Statamic's `countries` dictionary, which stores alpha-3 codes. The edge's alpha-2 header is mapped to them through the same dictionary, in memory. An unrecognized value matches nothing.
+- Subdivisions are entered as whole ISO 3166-2 codes. A header value without its country is read as one in the visitor's country.
+- `VisitContext` carries `country` and `subdivision` in place of the single `region` value. `fromRequest()` takes the two header names after the user.
+- `cacheSafe()` is `false`.
+
+**Why.**
+- The ticket rules out any lookup by address.
+- An edge that already knows the visitor's location is the only source that needs neither a database nor a third party.
+- The dictionary gives editors a searchable list without the add-on shipping its own.
+- A bare subdivision code such as `AR` names different places in different countries, so an editor's entry carries its country.
+
+**Rejected.**
+- Storing alpha-2 codes through a hand-built country list, a second list beside Statamic's.
+- Offering the condition with no header configured, where it could never match.
+- A free-text subdivision without its country.
+
+**Companion.** `UAMS-Web/aether-targeted-content#9`.

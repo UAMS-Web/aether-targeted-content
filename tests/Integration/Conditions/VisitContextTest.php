@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Statamic\Contracts\Auth\User;
 use Statamic\Facades\Role;
@@ -21,6 +22,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 
@@ -42,6 +44,8 @@ function writesDuring(Closure $callback): array
     $request = Request::create('/page?utm_campaign=spring', 'GET', server: [
         'HTTP_REFERER' => 'https://www.example.com/search?q=visitor',
         'HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+        'HTTP_X_VISITOR_COUNTRY' => 'US',
+        'HTTP_X_VISITOR_SUBDIVISION' => 'AR',
     ]);
     $session = app('session.store');
     $request->setLaravelSession($session);
@@ -76,11 +80,12 @@ it('reads the query, the referrer, the user agent and the moment from the reques
     $request = Request::create('/page?utm_campaign=spring&tags[]=a', 'GET', server: ['HTTP_REFERER' => 'https://example.com/', 'HTTP_USER_AGENT' => 'Probe/1.0']);
     $context = VisitContext::fromRequest($request, $now);
 
-    // Expect each value, no region without a configured header, and no roles for a guest
+    // Expect each value, no location without a configured header, and no roles for a guest
     expect($context->query)->toBe(['utm_campaign' => 'spring', 'tags' => ['a']])
         ->and($context->referrer)->toBe('https://example.com/')
         ->and($context->userAgent)->toBe('Probe/1.0')
-        ->and($context->region)->toBeNull()
+        ->and($context->country)->toBeNull()
+        ->and($context->subdivision)->toBeNull()
         ->and($context->now)->toBe($now)
         ->and($context->roles)->toBe([]);
 });
@@ -97,16 +102,21 @@ it('leaves the referrer and user agent empty when the request sends neither', fu
         ->and($context->userAgent)->toBeNull();
 });
 
-it('reads the region from the configured header only', function (): void {
-    // Send a region header, and read it with the header named, unnamed and named empty
-    $request = Request::create('/page', server: ['HTTP_X_VISITOR_REGION' => 'US']);
+it('reads the country and subdivision from the configured headers only', function (): void {
+    // Send both headers, and read them with the headers named, unnamed, named empty and misnamed
+    $request = Request::create('/page', server: ['HTTP_X_VISITOR_COUNTRY' => 'US', 'HTTP_X_VISITOR_SUBDIVISION' => 'AR']);
     $now = CarbonImmutable::now();
+    $named = VisitContext::fromRequest($request, $now, null, 'X-Visitor-Country', 'X-Visitor-Subdivision');
 
-    // Expect the value only when the header is named
-    expect(VisitContext::fromRequest($request, $now, 'X-Visitor-Region')->region)->toBe('US')
-        ->and(VisitContext::fromRequest($request, $now)->region)->toBeNull()
-        ->and(VisitContext::fromRequest($request, $now, '')->region)->toBeNull()
-        ->and(VisitContext::fromRequest($request, $now, 'X-Region')->region)->toBeNull();
+    // Expect each value only when its header is named
+    expect($named->country)->toBe('US')
+        ->and($named->subdivision)->toBe('AR')
+        ->and(VisitContext::fromRequest($request, $now)->country)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now)->subdivision)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now, null, '', '')->country)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now, null, '', '')->subdivision)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now, null, 'X-Country', 'X-Subdivision')->country)->toBeNull()
+        ->and(VisitContext::fromRequest($request, $now, null, 'X-Country', 'X-Subdivision')->subdivision)->toBeNull();
 });
 
 /**
@@ -127,7 +137,7 @@ function userWithRoles(array $handles): User
 
 it('keeps the handle of each role a signed-in user holds, once, in order', function (): void {
     // Give a user three unsaved roles, the first handle twice
-    $context = VisitContext::fromRequest(Request::create('/'), CarbonImmutable::now(), user: userWithRoles(['editor', 'editor', 'publisher']));
+    $context = VisitContext::fromRequest(Request::create('/'), CarbonImmutable::now(), userWithRoles(['editor', 'editor', 'publisher']));
 
     // Expect the user signed in, and each handle once, in the order given
     expect($context->signedIn)->toBeTrue()
@@ -154,7 +164,11 @@ it('reads a query parameter only as a single string', function (): void {
         ->and($context->queryValue('missing'))->toBeNull();
 });
 
-it('writes to no database, cache, session or cookie when a context is built and evaluated', function (): void {
+it('writes to no database, cache, session, cookie or log, and sends no request, when a context is built and evaluated', function (): void {
+    // Refuse any outgoing request, so one made would fail the test as well as be counted
+    Http::preventStrayRequests();
+    Http::fake();
+
     // Build a context for a signed-in user and evaluate every shipped condition against it
     $registry = new ConditionRegistry;
     $registry->register(new DateRange);
@@ -162,20 +176,23 @@ it('writes to no database, cache, session or cookie when a context is built and 
     $registry->register(new Device);
     $registry->register(new Referrer);
     $registry->register(new SignedIn);
+    $registry->register(new Region);
 
     $matched = null;
     $writes = writesDuring(function (Request $request) use ($registry, &$matched): void {
-        $context = VisitContext::fromRequest($request, CarbonImmutable::now(), 'X-Region', userWithRoles(['editor']));
+        $context = VisitContext::fromRequest($request, CarbonImmutable::now(), userWithRoles(['editor']), 'X-Visitor-Country', 'X-Visitor-Subdivision');
         $matched = new ConditionEvaluator($registry)->matches($context, Combinator::All, [
             ['type' => 'date_range', 'start' => '2000-01-01 00:00', 'end' => null],
             ['type' => 'campaign_parameter', 'parameter' => 'utm_campaign', 'value' => 'spring'],
             ['type' => 'device', 'devices' => ['phone']],
             ['type' => 'referrer', 'hosts' => ['example.com'], 'match' => 'domain'],
             ['type' => 'signed_in', 'state' => 'roles', 'roles' => ['editor']],
+            ['type' => 'region', 'countries' => ['USA'], 'subdivisions' => ['US-AR']],
         ]);
     });
 
-    // Expect every condition to have matched, and nothing written anywhere
+    // Expect every condition to have matched, nothing written anywhere, and no request sent
+    Http::assertNothingSent();
     expect($matched)->toBeTrue()
         ->and($writes)->toBe(['queries' => 0, 'cache' => 0, 'session' => false, 'cookies' => 0, 'logs' => 0]);
 });

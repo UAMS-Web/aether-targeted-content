@@ -19,6 +19,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Conditions;
@@ -634,4 +635,22 @@ it('requires roles inside a variant only when the signed-in state is a role', fu
 
     expect(pageErrors([$roles]))->toHaveKey('page_builder.0.variants.0.conditions.0.roles')
         ->and(pageErrors([$signedIn]))->toBe([]);
+});
+
+it('validates, saves and reloads the region condition inside a variant once it is registered', function (): void {
+    app(ConditionRegistry::class)->register(new Region);
+    $block = blockWithConditions([
+        ['_id' => 'condition-1', 'type' => Region::HANDLE, 'enabled' => true, 'countries' => ['USA', 'CAN'], 'subdivisions' => ['US-AR']],
+    ]);
+
+    $stored = arrayAt(valuesOf(filledPage([$block])->process()), 'page_builder');
+    $reloaded = pageBuilderFields()->addValues(['page_builder' => $stored]);
+    $reloaded = $reloaded instanceof Fields ? arrayAt(valuesOf($reloaded->preProcess()), 'page_builder') : [];
+
+    expect(pageErrors([$block]))->toBe([])
+        ->and(dig($stored, '0.variants.0.conditions.0.countries'))->toBe(['USA', 'CAN'])
+        ->and(dig($stored, '0.variants.0.conditions.0.subdivisions'))->toBe(['US-AR'])
+        ->and(arrayAt(valuesOf(filledPage($reloaded)->process()), 'page_builder'))->toBe($stored)
+        ->and(pageErrors([blockWithConditions([['_id' => 'condition-1', 'type' => Region::HANDLE, 'enabled' => true, 'countries' => []]])]))
+        ->toHaveKey('page_builder.0.variants.0.conditions.0.countries');
 });
