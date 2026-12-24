@@ -83,6 +83,8 @@ class AetherTargetedContent extends Tags
             return false;
         }
 
+        // Any length of random id keeps content from forging it
+        // @pest-mutate-ignore: DecrementInteger, IncrementInteger
         $marker = bin2hex(random_bytes(16));
         $document = HTMLDocument::createFromString('<!DOCTYPE html><html><head></head><body><template>'.$content.'</template><i id="'.$marker.'"></i></body></html>', LIBXML_NOERROR, 'UTF-8');
 
