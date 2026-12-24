@@ -224,6 +224,65 @@ describe('show', () => {
     })
 })
 
+describe('what the script touches', () => {
+    // Globals and properties that store, send or read beyond the URL, the agent and the clock
+    const FORBIDDEN_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'Image', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'navigator', 'document', 'location', 'history', 'opener', 'parent', 'top', 'postMessage', 'importScripts']
+
+    /**
+     * Wrap an object so every property read is recorded under a prefix.
+     */
+    function watched(target, prefix, reads) {
+        return new Proxy(target, {
+            get(object, key, receiver) {
+                reads.push(`${prefix}.${String(key)}`)
+
+                return Reflect.get(object, key, receiver)
+            },
+        })
+    }
+
+    it('reads only the URL, the agent and the clock, and stores and sends nothing', () => {
+        // Build a page with a matching row, and watch the window, the document and their parts
+        const reads = []
+        const { block: page } = block([{ match: 'all', conditions: [campaign('utm_campaign', 'spring'), device('phone'), dates(null, null)] }])
+        const listeners = []
+        const document = watched({
+            readyState: 'complete',
+            cookie: '',
+            referrer: 'https://www.example.test/',
+            querySelectorAll: () => [page].filter((candidate) => !candidate.hasAttribute('data-aether-targeted-content-decided')),
+            importNode: (node, deep) => ({ imported: node, deep }),
+            addEventListener: (type, listener) => listeners.push([type, listener]),
+        }, 'document', reads)
+        const window = watched({
+            location: watched({ search: '?utm_campaign=spring', href: 'https://www.example.test/?utm_campaign=spring' }, 'location', reads),
+            navigator: watched({ userAgent: IPHONE, sendBeacon: () => true }, 'navigator', reads),
+        }, 'window', reads)
+
+        // Offer every forbidden global as a getter that records its use
+        const context = { window, document, URLSearchParams, JSON, Array, String, Math, Date }
+        for (const name of FORBIDDEN_GLOBALS.filter((candidate) => !(candidate in context))) {
+            Object.defineProperty(context, name, {
+                enumerable: true,
+                get() {
+                    reads.push(`global.${name}`)
+
+                    return undefined
+                },
+            })
+        }
+
+        // Run it on the page
+        runInNewContext(source, context)
+
+        // Expect the row shown, and only these reads
+        expect(page.hasAttribute('data-aether-targeted-content-decided')).toBe(true)
+        const allowed = ['document.addEventListener', 'document.importNode', 'document.querySelectorAll', 'document.readyState', 'location.search', 'navigator.userAgent', 'window.location', 'window.navigator']
+        expect(reads.length).toBeGreaterThan(0)
+        expect([...new Set(reads)].filter((key) => !allowed.includes(key))).toEqual([])
+    })
+})
+
 describe('the block view', () => {
     it('carries every attribute the script reads from it', () => {
         // The attributes the script reads, less the one it writes itself to mark a block decided
