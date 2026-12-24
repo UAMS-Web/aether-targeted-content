@@ -46,6 +46,14 @@ final class FixedCondition implements Condition
         return [];
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public function cacheSafe(): bool
+    {
+        return true;
+    }
+
     public function matches(VisitContext $context, array $settings): bool
     {
         $this->calls[] = $settings;

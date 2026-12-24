@@ -17,6 +17,9 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Combinator;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
+use UAMSWeb\Aether\TargetedContent\Conditions\Device;
+use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Conditions;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\TargetedBlocks;
@@ -24,6 +27,11 @@ use UAMSWeb\Aether\TargetedContent\Fieldtypes\Variants;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /** The handle of the stand-in for another add-on's block. */
+/**
+ * The handles of the conditions the add-on registers, in order.
+ */
+const SHIPPED_CONDITIONS = [DateRange::HANDLE, CampaignParameter::HANDLE, Device::HANDLE, Referrer::HANDLE, SignedIn::HANDLE];
+
 const FIXTURE_BLOCK = 'uamsweb_block_fixture_text';
 
 beforeEach(function (): void {
@@ -326,7 +334,7 @@ it("offers one condition set per enabled condition, with each condition's fields
     $dateRange = new DateRange;
 
     expect(array_keys($sets))->toBe(['conditions'])
-        ->and(array_keys(arrayAt($sets, 'conditions.sets')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(array_keys(arrayAt($sets, 'conditions.sets')))->toBe(SHIPPED_CONDITIONS)
         ->and(dig($sets, 'conditions.display'))->toBe('Conditions')
         ->and(dig($sets, 'conditions.sets.'.DateRange::HANDLE.'.display'))->toBe('Date range')
         ->and(dig($sets, 'conditions.sets.'.DateRange::HANDLE.'.fields'))->toBe([
@@ -339,10 +347,10 @@ it('leaves a disabled condition out of the condition sets, and offers no group w
     config()->set('aether-targeted-content.conditions.disabled', [DateRange::HANDLE]);
     $one = arrayAt(fieldtypeConfig('aether_targeted_content_conditions'), 'sets.conditions.sets');
 
-    config()->set('aether-targeted-content.conditions.disabled', [DateRange::HANDLE, CampaignParameter::HANDLE]);
+    config()->set('aether-targeted-content.conditions.disabled', SHIPPED_CONDITIONS);
     $none = dig(fieldtypeConfig('aether_targeted_content_conditions'), 'sets');
 
-    expect(array_keys($one))->toBe([CampaignParameter::HANDLE])
+    expect(array_keys($one))->toBe(array_values(array_diff(SHIPPED_CONDITIONS, [DateRange::HANDLE])))
         ->and($none)->toBe([]);
 });
 
@@ -372,6 +380,11 @@ it("keeps a condition field's own validate list ahead of the condition's rules",
         public function rules(): array
         {
             return ['listed' => ['string', 'max:20'], 'single' => ['string']];
+        }
+
+        public function cacheSafe(): bool
+        {
+            return true;
         }
 
         public function matches(VisitContext $context, array $settings): bool
@@ -549,8 +562,8 @@ it('preloads each new set on a saved parent, where the stock replicator leaves t
     expect(savedBlueprint()->fullyQualifiedHandle())->toBe('collections.pages.page')
         ->and(dig(savedPreload('replicator', ['sets' => $variantSets]), 'new'))->toBeNull()
         ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_variants', ['sets' => $variantSets]), 'new')))->toBe(['variant'])
-        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'new')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
-        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'defaults')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'new')))->toBe(SHIPPED_CONDITIONS)
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'defaults')))->toBe(SHIPPED_CONDITIONS)
         ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_blocks'), 'new')))->toBe([FIXTURE_BLOCK])
         ->and(array_keys(savedPreload('aether_targeted_content_conditions')))->toBe(['existing', 'new', 'defaults', 'collapsed']);
 });
@@ -560,6 +573,65 @@ it('keeps the replicator preload as it is on a parent with no saved blueprint', 
     $fieldtype = $field->fieldtype();
     $meta = $fieldtype instanceof Fieldtype ? arrayAt($fieldtype->preload()) : [];
 
-    expect(array_keys(arrayAt($meta, 'new')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+    expect(array_keys(arrayAt($meta, 'new')))->toBe(SHIPPED_CONDITIONS)
         ->and(array_keys($meta))->toBe(['existing', 'new', 'defaults', 'collapsed']);
+});
+
+/**
+ * A Targeted Content block whose first variant carries these conditions.
+ *
+ * @param  list<array<string, mixed>>  $conditions  The variant's condition sets.
+ * @return array<array-key, mixed>
+ */
+function blockWithConditions(array $conditions): array
+{
+    $block = targetedBlock();
+    $variants = arrayAt($block, 'variants');
+    $variants[0] = [...arrayAt($variants, '0'), 'conditions' => $conditions];
+
+    return [...$block, 'variants' => $variants];
+}
+
+it('validates, saves and reloads the device, referrer and signed-in conditions inside a variant', function (): void {
+    $block = blockWithConditions([
+        ['_id' => 'condition-1', 'type' => Device::HANDLE, 'enabled' => true, 'devices' => ['phone', 'tablet']],
+        ['_id' => 'condition-2', 'type' => Referrer::HANDLE, 'enabled' => true, 'hosts' => ['google.com', 'partner.example.org'], 'match' => 'domain'],
+        ['_id' => 'condition-3', 'type' => SignedIn::HANDLE, 'enabled' => true, 'state' => 'roles', 'roles' => ['editor']],
+    ]);
+
+    $stored = arrayAt(valuesOf(filledPage([$block])->process()), 'page_builder');
+    $reloaded = pageBuilderFields()->addValues(['page_builder' => $stored]);
+    $reloaded = $reloaded instanceof Fields ? arrayAt(valuesOf($reloaded->preProcess()), 'page_builder') : [];
+
+    $conditions = arrayAt($stored, '0.variants.0.conditions');
+    expect(pageErrors([$block]))->toBe([])
+        ->and(pluck($conditions, 'type'))->toBe(['device', 'referrer', 'signed_in'])
+        ->and(dig($conditions, '0.devices'))->toBe(['phone', 'tablet'])
+        ->and(dig($conditions, '1.hosts'))->toBe(['google.com', 'partner.example.org'])
+        ->and(dig($conditions, '1.match'))->toBe('domain')
+        ->and(dig($conditions, '2.state'))->toBe('roles')
+        ->and(dig($conditions, '2.roles'))->toBe(['editor'])
+        ->and(arrayAt(valuesOf(filledPage($reloaded)->process()), 'page_builder'))->toBe($stored);
+});
+
+it("applies the new conditions' rules inside a variant", function (array $condition, string $field): void {
+    $passing = ['devices' => ['phone'], 'hosts' => ['google.com'], 'match' => 'domain', 'state' => 'signed_out'];
+
+    expect(pageErrors([blockWithConditions([['_id' => 'condition-9', 'enabled' => true, ...stringKeyed($condition)]])]))
+        ->toHaveKey('page_builder.0.variants.0.conditions.0.'.$field)
+        ->and(pageErrors([blockWithConditions([['_id' => 'condition-9', 'enabled' => true, ...stringKeyed($condition), ...array_intersect_key($passing, [$field => true])]])]))
+        ->toBe([]);
+})->with([
+    'a device with none chosen' => [['type' => 'device', 'devices' => []], 'devices'],
+    'a referrer with no hosts' => [['type' => 'referrer', 'hosts' => [], 'match' => 'domain'], 'hosts'],
+    'a referrer with an unknown match' => [['type' => 'referrer', 'hosts' => ['google.com'], 'match' => 'suffix'], 'match'],
+    'a signed-in state with an unknown value' => [['type' => 'signed_in', 'state' => 'admin'], 'state'],
+]);
+
+it('requires roles inside a variant only when the signed-in state is a role', function (): void {
+    $roles = blockWithConditions([['_id' => 'condition-9', 'type' => SignedIn::HANDLE, 'enabled' => true, 'state' => 'roles', 'roles' => []]]);
+    $signedIn = blockWithConditions([['_id' => 'condition-9', 'type' => SignedIn::HANDLE, 'enabled' => true, 'state' => 'signed_in', 'roles' => []]]);
+
+    expect(pageErrors([$roles]))->toHaveKey('page_builder.0.variants.0.conditions.0.roles')
+        ->and(pageErrors([$signedIn]))->toBe([]);
 });

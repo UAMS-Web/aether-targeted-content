@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\TargetedContent\Conditions;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Statamic\Contracts\Auth\Role;
+use Statamic\Contracts\Auth\User;
 
 /**
  * What a condition may read about one visit, and nothing else.
@@ -23,7 +24,8 @@ final readonly class VisitContext
      * @param  ?string  $userAgent  The `User-Agent` header, if sent.
      * @param  ?string  $region  The value of the configured region header, if one is configured and sent.
      * @param  CarbonImmutable  $now  The moment of the visit.
-     * @param  list<string>  $roles  The handles of the authenticated user's roles; empty for a guest.
+     * @param  list<string>  $roles  The handles of the signed-in user's roles; empty for a guest.
+     * @param  bool  $signedIn  Whether a user is signed in.
      */
     public function __construct(
         public array $query,
@@ -32,20 +34,22 @@ final readonly class VisitContext
         public ?string $region,
         public CarbonImmutable $now,
         public array $roles,
+        public bool $signedIn = false,
     ) {}
 
     /**
      * Build the context for a request.
      *
-     * Pass the authenticated user's `roles()`, which in Statamic already holds
-     * the roles the user has through a group, or nothing for a guest.
+     * Pass the signed-in user, or nothing for a guest. A guest's roles are never
+     * read. A user's `roles()` in Statamic already holds the roles the user has
+     * through a group.
      *
      * @param  Request  $request  The request being served.
      * @param  CarbonImmutable  $now  The moment of the visit.
      * @param  ?string  $regionHeader  The name of the header that carries the visitor's region, or null when none is configured.
-     * @param  iterable<Role>  $roles  The authenticated user's roles.
+     * @param  ?User  $user  The signed-in user, or null for a guest.
      */
-    public static function fromRequest(Request $request, CarbonImmutable $now, ?string $regionHeader = null, iterable $roles = []): self
+    public static function fromRequest(Request $request, CarbonImmutable $now, ?string $regionHeader = null, ?User $user = null): self
     {
         return new self(
             $request->query->all(),
@@ -53,7 +57,8 @@ final readonly class VisitContext
             $request->headers->get('User-Agent'),
             $regionHeader === null ? null : $request->headers->get($regionHeader),
             $now,
-            self::roleHandles($roles),
+            $user instanceof User ? self::roleHandles($user->roles()) : [],
+            $user instanceof User,
         );
     }
 

@@ -39,6 +39,18 @@ interface Condition
     public function rules(): array;
 
     /**
+     * Whether the condition reads only what every visitor's browser also holds.
+     *
+     * True when the answer depends on nothing but the page's URL, the referrer,
+     * the user agent and the clock, which a statically cached page can still read
+     * in the visitor's browser. False when it needs something only the server
+     * knows for this visitor, such as the signed-in user or a header set in front
+     * of the site. It describes the condition's inputs; how a page delivers a
+     * condition of either kind is decided elsewhere.
+     */
+    public function cacheSafe(): bool;
+
+    /**
      * Whether a visit meets the condition with these settings.
      *
      * Settings that cannot be read (missing, of the wrong type or unparseable)

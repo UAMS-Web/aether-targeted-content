@@ -63,5 +63,6 @@ it('offers the parameter and value as text, both required', function (): void {
         ])
         ->and($condition->rules())->toBe(['parameter' => ['required', 'string'], 'value' => ['required', 'string']])
         ->and(Validator::make(['parameter' => 'utm_campaign', 'value' => 'spring'], $condition->rules())->passes())->toBeTrue()
-        ->and(Validator::make(['parameter' => 'utm_campaign'], $condition->rules())->passes())->toBeFalse();
+        ->and(Validator::make(['parameter' => 'utm_campaign'], $condition->rules())->passes())->toBeFalse()
+        ->and($condition->cacheSafe())->toBeTrue();
 });

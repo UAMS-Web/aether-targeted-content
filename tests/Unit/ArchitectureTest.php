@@ -5,6 +5,9 @@ declare(strict_types=1);
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
+use UAMSWeb\Aether\TargetedContent\Conditions\Device;
+use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
+use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\ArchViolation;
 
@@ -35,5 +38,5 @@ arch('the visit context is a final, readonly value object')
     ->toBeReadonly();
 
 arch('every shipped condition implements the condition contract')
-    ->expect([DateRange::class, CampaignParameter::class])
+    ->expect([DateRange::class, CampaignParameter::class, Device::class, Referrer::class, SignedIn::class])
     ->toImplement(Condition::class);

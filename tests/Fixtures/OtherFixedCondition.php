@@ -32,6 +32,14 @@ final class OtherFixedCondition implements Condition
         return [];
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public function cacheSafe(): bool
+    {
+        return true;
+    }
+
     public function matches(VisitContext $context, array $settings): bool
     {
         return false;

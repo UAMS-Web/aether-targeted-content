@@ -106,3 +106,22 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Leaving `variants` the stock `replicator`: adding a variant to a saved block would fail.
 
 **Companion.** `UAMS-Web/aether-targeted-content#6`; the page builder's own field has the same preload gap, `UAMS-Web/aether-page-builder#176`.
+
+## 2026-12-24: Each condition declares whether it is cache safe, and the visit context knows a guest from a user (#8)
+
+**Decision.** The `Condition` contract gains `cacheSafe(): bool`. It answers whether the condition reads only what every visitor's browser also holds: the page's URL, the referrer, the user agent and the clock. `date_range`, `campaign_parameter`, `device` and `referrer` answer `true`, and `signed_in` answers `false`. `VisitContext` gains `signedIn`, and `fromRequest()` takes the signed-in user (or null) in place of a list of roles, so a guest's roles are never read and a user with no roles is still signed in. The device class is read by a small ruleset in `DeviceClass`, from the user agent only. A referrer is compared by host alone.
+- `device` answers null, and so matches nothing, for an empty or unrecognized agent and for a television, whose agent also carries tablet or desktop tokens. A crawler that sends a phone's agent, as Google's smartphone crawler does, reads as a phone, which is the content Google indexes for phones. An iPad that asks for desktop sites sends a Mac's agent and reads as a desktop.
+- `referrer`'s `domain` match needs a dot boundary, so `google.com` does not match `cdn-google.com`.
+- `signed_in` matches roles by handle; a super user is not treated as holding every role.
+
+**Why.**
+- #7 decides how a page delivers a condition. That needs each condition to say what it reads, so the answer describes inputs, not a delivery path.
+- A list of roles cannot tell a guest from a signed-in user who has none.
+- Nothing is released yet, so the contract change breaks no site.
+
+**Rejected.**
+- Treating an unrecognized agent as a desktop, which would show desktop content to crawlers and scripts.
+- A plain "ends with" for hosts.
+- Matching a super user under any role, which would make a role condition match every administrator previewing the page.
+
+**Companion.** `UAMS-Web/aether-targeted-content#8`; the delivery decision is `UAMS-Web/aether-targeted-content#7`.
