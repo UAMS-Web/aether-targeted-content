@@ -51,7 +51,7 @@ final readonly class VisitContext
             $request->query->all(),
             $request->headers->get('Referer'),
             $request->headers->get('User-Agent'),
-            $regionHeader === null || $regionHeader === '' ? null : $request->headers->get($regionHeader),
+            $regionHeader === null ? null : $request->headers->get($regionHeader),
             $now,
             self::roleHandles($roles),
         );

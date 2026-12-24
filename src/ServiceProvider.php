@@ -53,8 +53,6 @@ class ServiceProvider extends AddonServiceProvider
     #[\Override]
     public function register(): void
     {
-        parent::register();
-
         $this->app->singleton(ConditionRegistry::class);
     }
 

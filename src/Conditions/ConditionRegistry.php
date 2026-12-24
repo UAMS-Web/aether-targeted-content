@@ -89,7 +89,7 @@ final class ConditionRegistry
      * for example) turns nothing off, so a mistyped setting cannot stop a page
      * from rendering.
      *
-     * @return list<string>
+     * @return array<array-key, string>
      */
     private function disabled(): array
     {
@@ -99,6 +99,6 @@ final class ConditionRegistry
             return [$disabled];
         }
 
-        return \is_array($disabled) ? array_values(array_filter($disabled, is_string(...))) : [];
+        return \is_array($disabled) ? array_filter($disabled, is_string(...)) : [];
     }
 }
