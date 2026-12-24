@@ -25,4 +25,11 @@ return [
     // `uamsweb_block_targeted_content`, turns the block off too, whatever this is set to.
     'register_block' => true,
 
+    // The display conditions to turn off, by handle, such as `['campaign_parameter']`. A
+    // turned-off condition is not offered to editors, and a row that still uses one does not
+    // match. The add-on ships `date_range` and `campaign_parameter`.
+    'conditions' => [
+        'disabled' => [],
+    ],
+
 ];

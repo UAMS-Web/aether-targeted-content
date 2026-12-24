@@ -6,13 +6,17 @@ namespace UAMSWeb\Aether\TargetedContent;
 
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
+use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
+use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
+use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 
 /**
  * Service provider for the add-on.
  *
  * The host application discovers it through `extra.laravel.providers` in
  * `composer.json`. Statamic serves `resources/fieldsets/` as
- * `aether-targeted-content::<handle>`, and `bootAddon()` registers the Targeted
+ * `aether-targeted-content::<handle>`. `register()` binds the condition registry,
+ * and `bootAddon()` registers the add-on's conditions on it and the Targeted
  * Content block with the page builder.
  */
 class ServiceProvider extends AddonServiceProvider
@@ -44,12 +48,37 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * Bind the condition registry, one per application, so every caller reads the same conditions.
+     */
+    #[\Override]
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->singleton(ConditionRegistry::class);
+    }
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
     {
+        // Register the add-on's own conditions
+        self::registerConditions($this->app->make(ConditionRegistry::class));
+
         // Offer the block in the page builder
         self::registerWithPageBuilder($this->app->make(BlockRegistry::class));
+    }
+
+    /**
+     * Register the conditions the add-on ships.
+     *
+     * @param  ConditionRegistry  $registry  The registry the provider binds.
+     */
+    public static function registerConditions(ConditionRegistry $registry): void
+    {
+        $registry->register(new DateRange);
+        $registry->register(new CampaignParameter);
     }
 
     /**

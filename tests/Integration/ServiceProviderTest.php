@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Statamic\Facades\Addon;
 use Statamic\Facades\Fieldset;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
+use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
+use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
+use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /**
@@ -76,7 +79,18 @@ it('registers the block by default and leaves it unregistered when register_bloc
     ServiceProvider::registerWithPageBuilder($off);
 
     // Expect the shipped default on, the block registered under it, and nothing registered once it is off
-    expect(require __DIR__.'/../../config/aether-targeted-content.php')->toBe(['register_block' => true])
+    expect(require __DIR__.'/../../config/aether-targeted-content.php')->toBe(['register_block' => true, 'conditions' => ['disabled' => []]])
         ->and($default->handles(BlockRegistry::BLOCK))->toBe(['uamsweb_block_targeted_content'])
         ->and($off->handles(BlockRegistry::BLOCK))->toBe([]);
+});
+
+it('binds one condition registry and registers the shipped conditions on it at boot', function (): void {
+    // Resolve the registry twice
+    $registry = app(ConditionRegistry::class);
+
+    // Expect the same instance, holding the two shipped conditions in order
+    expect(app(ConditionRegistry::class))->toBe($registry)
+        ->and($registry->handles())->toBe(['date_range', 'campaign_parameter'])
+        ->and($registry->find('date_range'))->toBeInstanceOf(DateRange::class)
+        ->and($registry->find('campaign_parameter'))->toBeInstanceOf(CampaignParameter::class);
 });

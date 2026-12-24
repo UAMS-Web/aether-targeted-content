@@ -75,3 +75,14 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Waiting for UAMS legal before declaring a license.
 
 **Companion.** `UAMS-Web/aether-targeted-content#21`.
+
+## 2026-12-23: Conditions fail closed, and a date range reads the site's clock (#5)
+
+**Decision.** A condition entry whose type is unknown or turned off does not match, and neither does a condition whose settings cannot be read (missing, of the wrong type, or not a date). Under `all` that fails the row; under `any` the row can still match on another entry. The date range condition reads its start and end in `app.timezone`, the zone Statamic's date fieldtype saves a date and time in, and includes both ends. A handle is snake case, checked to the end of the string (`\z`, not `$`, which accepts a trailing newline).
+
+**Why.** A targeted row shows content to a chosen audience; when the add-on cannot tell whether a visitor is in that audience, showing it to everyone is the worse failure, and the default row remains for everyone else. Reading the dates in another zone would move a 9:00 start by the server's offset.
+
+**Rejected.** Treating an unknown condition as matching, so that turning a condition off widens every row that uses it. Throwing on an unreadable setting while a page renders, which would take the page down for one bad row.
+
+**Companion.** `UAMS-Web/aether-targeted-content#5`.
+
