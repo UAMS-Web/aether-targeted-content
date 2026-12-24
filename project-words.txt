@@ -12,6 +12,8 @@
 # `UnwrapStrtolower` that the pcov-setup skill quotes (UAMS-Web/uams-claude-skills#839).
 # `uamsweb` is the handle prefix of the block and fieldset this add-on registers, a name that cannot be
 # reworded (american-english-prose, first category), and `fieldsets` is Statamic's own term for them.
+# `nocache` is Statamic's tag and route for an uncached region (`{{ nocache }}`, `/!/nocache`), a name that cannot be
+# reworded (american-english-prose, first category), which the block's server path renders in.
 absint
 ABSPATH
 acfcdt
@@ -353,6 +355,7 @@ nicename
 nightwatch
 nikic
 noamp
+nocache
 NOCDATA
 NODEFDTD
 NOERROR

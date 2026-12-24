@@ -166,3 +166,25 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - Showing a refused row's content to every visitor, which would ignore the condition the editor chose.
 
 **Companion.** `UAMS-Web/aether-targeted-content#31`; the server path is `UAMS-Web/aether-targeted-content#32`.
+
+## 2026-12-24: A block with a condition that is not cache-safe is picked on the server, in Statamic's uncached region (#32)
+
+**Decision.** Following the hybrid chosen on #7, the server path completes the browser path from #31.
+- A block takes the server path when any row carries an enabled condition whose `cacheSafe()` is `false` (`signed_in`, `region`, or a site's own). The block is then rendered inside Statamic's `nocache` region, and the `aether_targeted_content:pick` tag shows the first row that matches, or the default content. The rest of the page keeps its static cache.
+- On that path the server decides every row, the cache-safe ones included. A row carrying a cache-safe condition the browser has no code for (`referrer`, or a site's own) is refused on both paths, as is a row naming an unknown or turned-off condition.
+- Under full static caching the region is rendered by Statamic's `/!/nocache` request, so the visit's query parameters are read from the page address it carries.
+- Each condition's set in the Control Panel says its path: `(uncached)` or `(not shown yet)` after its name, with instructions; the block's Conditions field states the rule and its cost.
+
+**Why.**
+- #7 decided that a condition needing the server forces an uncached render for that block only.
+- Deciding every row on the server keeps a block's answer from one place, so the browser path's rows never ship on a page whose block also needs the server.
+- `referrer` stays off both paths: whether it goes to the browser is the project owner's open question on #7, and on the server path under full static caching the request's referrer is the page itself.
+- Set names reach the editor in each condition's row without a Control Panel component of the add-on's own.
+
+**Rejected.**
+- Deciding each row on its own path inside one block, which would need the browser and the server to agree on row order across two renders.
+- A per-block badge computed in the Control Panel, which needs a component of the add-on's own; the set names carry the same information per condition.
+- Evaluating `referrer` on the server path, which reads the wrong referrer under full static caching.
+
+**Companion.** `UAMS-Web/aether-targeted-content#32`; the decision is `UAMS-Web/aether-targeted-content#7`, and the browser path `UAMS-Web/aether-targeted-content#31`.
+

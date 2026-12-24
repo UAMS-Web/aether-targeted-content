@@ -1,9 +1,16 @@
 {{#
 	@name UAMS Targeted Content
-	@desc The Targeted Content page builder block: every row the browser can decide, inert, and the default content shown.
+	@desc The Targeted Content page builder block, decided in the browser, or on the server for each visit when a row needs the server.
 	@set page.page_builder.uamsweb_block_targeted_content
 
-	Every visitor gets the same HTML, so the page can be cached whole. Each variant row the
+	A block whose rows carry a condition that is not cache-safe, such as `signed_in` or
+	`region` (each row's `needs_server`), is rendered for each visit inside the host's
+	uncached region (`nocache`): the server picks the first row that matches from each row's
+	`server_plan`, and only that row, or the default content, is in the page. The rest of the
+	page keeps its static cache.
+
+	Any other block is decided in the browser. Every visitor gets the same HTML, so the page
+	can be cached whole. Each variant row the
 	browser can decide is a `template` element, which the browser neither shows nor loads; its
 	`data-aether-targeted-content-variant` attribute holds the row's plan, the JSON written by
 	the `aether_targeted_content_variants` fieldtype as `browser_plan`. A row whose plan is empty
@@ -13,6 +20,23 @@
 
 	The rows are public: anything in them is in the page source of every visitor.
 #}}
+{{ if {aether_targeted_content:needs_server :variants="variants"} }}
+<div class="aether-targeted-content" data-aether-targeted-content-server>
+	{{ nocache select="variants|default_content" }}
+		{{ aether_targeted_content:pick :variants="variants" }}
+			{{ if matched }}
+				{{ row:content scope="block" }}
+					{{ partial src="page_builder/{type}" }}
+				{{ /row:content }}
+			{{ else }}
+				{{ default_content scope="block" }}
+					{{ partial src="page_builder/{type}" }}
+				{{ /default_content }}
+			{{ /if }}
+		{{ /aether_targeted_content:pick }}
+	{{ /nocache }}
+</div>
+{{ else }}
 <div class="aether-targeted-content" data-aether-targeted-content>
 	{{ variants scope="variant" }}
 		{{ if variant:browser_plan }}
@@ -30,3 +54,4 @@
 	</div>
 </div>
 <script src="{{ aether_targeted_content:script_src | sanitize }}"></script>
+{{ /if }}

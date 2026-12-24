@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 use Statamic\Fields\Values;
 use Statamic\Fieldtypes\Replicator;
 use UAMSWeb\Aether\TargetedContent\Delivery\BrowserPlan;
+use UAMSWeb\Aether\TargetedContent\Delivery\ServerPlan;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
 
 /**
@@ -14,7 +15,9 @@ use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
  *
  * It is the stock replicator except for its preload and its augmentation. Each augmented row
  * also carries `browser_plan`: the JSON the browser script decides the row from, or `null` when
- * the row is refused (see `BrowserPlan`). The block sits inside the page
+ * the row is refused (see `BrowserPlan`); `needs_server`, whether the row puts the block on the
+ * uncached path; and `server_plan`, the stored conditions the server decides the row from on
+ * that path, or `null` when it is refused there (see `ServerPlan`). The block sits inside the page
  * builder, whose blueprint config holds no `sets`, so the Control Panel's endpoint for
  * a new set cannot reach this field through it on an entry; preloading the new
  * variant's meta keeps the editor from calling that endpoint.
@@ -55,7 +58,8 @@ class Variants extends Replicator
     protected $selectable = false;
 
     /**
-     * Augment the rows as the replicator does, adding each row's `browser_plan`.
+     * Augment the rows as the replicator does, adding each row's `browser_plan`, `needs_server`
+     * and `server_plan`.
      *
      * @param  mixed  $values  The stored rows.
      * @param  bool  $shallow  Whether to augment shallowly.
@@ -82,6 +86,7 @@ class Variants extends Replicator
 
         // Add the plan to each augmented row
         $plans = app(BrowserPlan::class);
+        $server = app(ServerPlan::class);
         foreach ($rows as $index => $row) {
             $set = $stored[$index] ?? null;
             if (! $row instanceof Values || ! \is_array($set)) {
@@ -101,6 +106,10 @@ class Variants extends Replicator
             $plan = $plans->row($set);
             $encoded = $plan === null ? null : json_encode($plan, JSON_HEX_AMP);
             $augmented['browser_plan'] = \is_string($encoded) ? $encoded : null;
+
+            // Say whether the row needs the server, and what the server decides it from
+            $augmented['needs_server'] = $server->needsServer($set);
+            $augmented['server_plan'] = $server->row($set);
             $rows[$index] = new Values($augmented);
         }
 
