@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Statamic\Facades\Fieldset;
+use Statamic\Fields\Blueprint;
 use Statamic\Fields\Field;
 use Statamic\Fields\Fields;
 use Statamic\Fields\Fieldtype;
@@ -19,6 +20,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Conditions;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\TargetedBlocks;
+use UAMSWeb\Aether\TargetedContent\Fieldtypes\Variants;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /** The handle of the stand-in for another add-on's block. */
@@ -257,7 +259,7 @@ function variantFields(): array
 
 it("keeps its stored handles: variants and default content, and a variant's label, match, conditions and content", function (): void {
     expect(pluck(blockFieldsetFields(), 'handle'))->toBe(['variants', 'default_content'])
-        ->and(dig(blockField('variants'), 'type'))->toBe('replicator')
+        ->and(dig(blockField('variants'), 'type'))->toBe('aether_targeted_content_variants')
         ->and(dig(blockField('default_content'), 'type'))->toBe('aether_targeted_content_blocks')
         ->and(array_keys(arrayAt(blockField('variants'), 'sets.variants.sets')))->toBe(['variant'])
         ->and(pluck(variantFields(), 'handle'))->toBe(['label', 'match', 'conditions', 'content'])
@@ -393,9 +395,10 @@ it("answers one condition config key, and the replicator's config for a fieldtyp
         ->and((new Conditions)->config())->toBeNull();
 });
 
-it('keeps both fieldtypes out of the blueprint builder', function (): void {
+it('keeps its fieldtypes out of the blueprint builder', function (): void {
     expect((new Conditions)->selectable())->toBeFalse()
-        ->and((new TargetedBlocks)->selectable())->toBeFalse();
+        ->and((new TargetedBlocks)->selectable())->toBeFalse()
+        ->and((new Variants)->selectable())->toBeFalse();
 });
 
 it('validates, saves and reloads a block with several variants, each with its own conditions and content', function (): void {
@@ -464,4 +467,96 @@ it("applies a condition's own rules inside a variant", function (): void {
     $block['variants'] = $variants;
 
     expect(pageErrors([$block]))->toHaveKey('page_builder.0.variants.0.conditions.0.parameter');
+});
+
+it('refuses a date range whose end is before its start inside a variant', function (): void {
+    $block = targetedBlock();
+    $variants = arrayAt($block, 'variants');
+    $variants[0] = [...arrayAt($variants, '0'), 'conditions' => [[
+        '_id' => 'condition-9', 'type' => DateRange::HANDLE, 'enabled' => true,
+        'start' => '2026-03-10T15:00:00.000Z', 'end' => '2026-03-09T15:00:00.000Z',
+    ]]];
+    $block['variants'] = $variants;
+
+    $passing = targetedBlock();
+    $passingVariants = arrayAt($passing, 'variants');
+    $passingVariants[0] = [...arrayAt($passingVariants, '0'), 'conditions' => [[
+        '_id' => 'condition-9', 'type' => DateRange::HANDLE, 'enabled' => true,
+        'start' => '2026-03-09T15:00:00.000Z', 'end' => '2026-03-10T15:00:00.000Z',
+    ]]];
+    $passing['variants'] = $passingVariants;
+
+    expect(pageErrors([$block]))->toHaveKey('page_builder.0.variants.0.conditions.0.end')
+        ->and(pageErrors([$passing]))->toBe([]);
+});
+
+it('refuses default content whose blocks are all turned off', function (): void {
+    $block = targetedBlock(['default_content' => [[...fixtureBlock('content-9', 'Welcome'), 'enabled' => false]]]);
+
+    expect(pageErrors([$block]))->toHaveKey('page_builder.0.default_content');
+});
+
+/**
+ * A blueprint with a fully qualified handle, `collections.pages.page`, as an entry's has.
+ */
+function savedBlueprint(): Blueprint
+{
+    $blueprint = Statamic\Facades\Blueprint::make('page');
+    $blueprint->setNamespace('collections.pages');
+
+    return $blueprint;
+}
+
+/**
+ * A parent whose blueprint has a fully qualified handle, as an entry's does.
+ */
+function savedParent(): object
+{
+    return new class
+    {
+        public function blueprint(): Blueprint
+        {
+            return savedBlueprint();
+        }
+    };
+}
+
+/**
+ * The meta a fieldtype preloads for a field on a saved parent.
+ *
+ * @param  string  $type  The fieldtype handle.
+ * @param  array<string, mixed>  $config  The field's own config.
+ * @return array<array-key, mixed>
+ */
+function savedPreload(string $type, array $config = []): array
+{
+    $field = new Field('field', ['type' => $type, ...$config]);
+    $field->setParent(savedParent());
+
+    $fieldtype = $field->fieldtype();
+    if (! $fieldtype instanceof Fieldtype) {
+        throw new LogicException("Field::fieldtype() did not return a fieldtype for '{$type}'.");
+    }
+
+    return arrayAt($fieldtype->preload());
+}
+
+it('preloads each new set on a saved parent, where the stock replicator leaves them out', function (): void {
+    $variantSets = dig(blockField('variants'), 'sets');
+
+    expect(savedBlueprint()->fullyQualifiedHandle())->toBe('collections.pages.page')
+        ->and(dig(savedPreload('replicator', ['sets' => $variantSets]), 'new'))->toBeNull()
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_variants', ['sets' => $variantSets]), 'new')))->toBe(['variant'])
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'new')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_conditions'), 'defaults')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(array_keys(arrayAt(savedPreload('aether_targeted_content_blocks'), 'new')))->toBe([FIXTURE_BLOCK]);
+});
+
+it('keeps the replicator preload as it is on a parent with no saved blueprint', function (): void {
+    $field = new Field('field', ['type' => 'aether_targeted_content_conditions']);
+    $fieldtype = $field->fieldtype();
+    $meta = $fieldtype instanceof Fieldtype ? arrayAt($fieldtype->preload()) : [];
+
+    expect(array_keys(arrayAt($meta, 'new')))->toBe([DateRange::HANDLE, CampaignParameter::HANDLE])
+        ->and(array_keys($meta))->toBe(['existing', 'new', 'defaults', 'collapsed']);
 });

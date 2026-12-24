@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 
 use UAMSWeb\Aether\PageBuilder\Fieldtypes\PageBuilder;
+use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
 use UAMSWeb\Aether\TargetedContent\Rules\NoNestedTargetedContent;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
@@ -18,6 +19,8 @@ use UAMSWeb\Aether\TargetedContent\ServiceProvider;
  */
 class TargetedBlocks extends PageBuilder
 {
+    use PreloadsNewSets;
+
     /**
      * The fieldtype handle the block's fieldset references.
      *

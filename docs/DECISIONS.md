@@ -86,13 +86,23 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#5`.
 
-## 2026-12-24: The block stores variants and default content, through two fieldtypes of its own (#6)
+## 2026-12-23: The block stores variants and default content, through three fieldtypes of its own (#6)
 
-**Decision.** The Targeted Content block's fieldset holds `variants` (a replicator whose one set, `variant`, holds `label`, `match`, `conditions` and `content`) and a required `default_content`. `conditions` is the fieldtype `aether_targeted_content_conditions`, a replicator whose sets are built from the enabled conditions each time its config is read, with each condition's `rules()` added to its fields' `validate`. `content` and `default_content` are `aether_targeted_content_blocks`, a subclass of the page builder's fieldtype that drops the Targeted Content block from the registry's sets, and adds `NoNestedTargetedContent`, a rule that refuses a set whose `type` is the block at any depth of the value. `match` stores the `Combinator` values, `all` and `any`.
+**Decision.** The Targeted Content block's fieldset holds `variants` and a required `default_content`.
+- `variants` is `aether_targeted_content_variants`, the stock replicator with one set, `variant`, holding `label`, `match`, `conditions` and `content`. `match` stores the `Combinator` values, `all` and `any`.
+- `conditions` is `aether_targeted_content_conditions`, a replicator whose sets are built from the enabled conditions each time its config is read. Each condition's `rules()` are added to its fields' `validate`.
+- `content` and `default_content` are `aether_targeted_content_blocks`, a subclass of the page builder's fieldtype. It drops the Targeted Content block from the registry's sets, and adds `NoNestedTargetedContent`, a rule that refuses a set whose `type` is the block at any depth of the value.
+- All three preload `new` and `defaults` on every parent (`PreloadsNewSets`), as `aether-email-builder`'s content field does.
 
-**Why.** A condition another add-on registers, or one a later ticket adds, appears without a fieldset change, and stored entries keep their handles. Hiding the block from the picker is not enough: Statamic validates a set whose type its field does not offer against no fields, so a pasted or posted nested block would be saved without the rule, and a block inside another block's own replicator would pass a check of the top level only.
+**Why.**
+- A condition another add-on registers, or one a later ticket adds, appears without a fieldset change, and stored entries keep their handles.
+- Hiding the block from the picker is not enough. Statamic validates a set whose type its field does not offer against no fields, so a pasted or posted nested block would be saved without the rule. A block inside another block's own replicator would also pass a check of the top level only.
+- On an entry, Statamic leaves the new-set meta out of a replicator's preload. The editor then asks `fieldtypes/replicator/set`, which reads the blueprint's raw `sets`, empty for a field built in `config()`. It returned a server error for every path through the page builder in a host on Statamic 6.45.0. `variants` needs the preload too: its own sets are in the fieldset, but the endpoint reaches it only through the page builder.
 
-**Rejected.** Listing the conditions' fields in the fieldset by hand, which every new condition would have to edit. A page builder option for excluding blocks, which would be a change to `aether-page-builder` for one consumer. Leaving `default_content` optional, which the ticket rules out: a visitor no variant matches must see something.
+**Rejected.**
+- Listing the conditions' fields in the fieldset by hand, which every new condition would have to edit.
+- A page builder option for excluding blocks, which would be a change to `aether-page-builder` for one consumer.
+- Leaving `default_content` optional, which the ticket rules out: a visitor no variant matches must see something.
+- Leaving `variants` the stock `replicator`: adding a variant to a saved block would fail.
 
-**Companion.** `UAMS-Web/aether-targeted-content#6`.
-
+**Companion.** `UAMS-Web/aether-targeted-content#6`; the page builder's own field has the same preload gap, `UAMS-Web/aether-page-builder#176`.

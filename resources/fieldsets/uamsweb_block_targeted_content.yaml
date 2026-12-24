@@ -7,7 +7,7 @@ fields:
   -
     handle: variants
     field:
-      type: replicator
+      type: aether_targeted_content_variants
       display: Variants
       instructions: 'Rows are checked from top to bottom, and the first row whose conditions match is shown. A visitor no row matches sees the default content below.'
       button_label: 'Add variant'

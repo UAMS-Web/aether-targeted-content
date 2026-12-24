@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 use Statamic\Fieldtypes\Replicator;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
+use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
 
 /**
  * The conditions of a Targeted Content row: a replicator with one set per enabled condition.
@@ -20,6 +21,8 @@ use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
  */
 class Conditions extends Replicator
 {
+    use PreloadsNewSets;
+
     /**
      * The fieldtype handle the block's fieldset references.
      *
