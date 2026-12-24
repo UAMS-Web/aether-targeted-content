@@ -29,22 +29,22 @@ trait PreloadsNewSets
     #[\Override]
     public function preload(): array
     {
-        // Keep the replicator's meta as it is when it already holds the new sets
+        // Preload the field as the replicator does
         /** @var array{existing: mixed, new: mixed, defaults: mixed, collapsed: mixed} $meta */
         $meta = parent::preload();
-        if ($meta['new'] !== null) {
-            return $meta;
-        }
 
-        // Preload a copy of the field with no parent, for which the replicator always includes them
+        // Preload a copy with no parent and no saved sets, for which the replicator always includes the new sets
         /** @var Field $field */
         $field = $this->field();
         $detached = clone $field;
         $detached->setParent(null);
+        $detached->setValue(null);
 
+        // Run the replicator's own preload on the copy, so this one is never re-entered
         /** @var self $copy */
         $copy = $detached->fieldtype();
-        $unsaved = $copy->preload();
+        /** @var array{new: mixed, defaults: mixed} $unsaved */
+        $unsaved = (fn (): mixed => parent::preload())->call($copy);
 
         return [...$meta, 'new' => $unsaved['new'], 'defaults' => $unsaved['defaults']];
     }
