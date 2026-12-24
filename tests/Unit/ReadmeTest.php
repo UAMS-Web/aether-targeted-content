@@ -61,6 +61,17 @@ it('requires the package by the name composer.json gives it', function (): void 
     expect(readmeText())->toContain('composer require '.readmeComposerManifest()['name']);
 });
 
+it('names every uams-web package composer.json requires', function (): void {
+    // Read the uams-web packages the add-on requires
+    $packages = array_values(array_filter(array_keys(readmeComposerManifest()['require']), static fn (string $name): bool => str_starts_with($name, 'uams-web/')));
+
+    // Expect at least the page builder, and each one named in the README
+    expect($packages)->toContain('uams-web/aether-page-builder');
+    foreach ($packages as $package) {
+        expect(readmeText())->toContain('`'.$package.'`');
+    }
+});
+
 it('names the namespace composer.json maps to src/ in the development guide', function (): void {
     // Read the single prefix composer.json maps to src/
     /** @var array{autoload: array{psr-4: array<string, string>}} $manifest */
@@ -86,13 +97,14 @@ it('carries none of the three checks as a job of its own in ci.yml', function ()
         ->and($workflow)->not->toContain('check-mutation-instrument.php');
 });
 
-it('passes mutate: false and mutate-ignore: true in the ci.yml call until the add-on has code a mutator changes', function (): void {
+it('leaves the mutation pass on in the ci.yml call, over src/, now that src/ has code a mutator changes', function (): void {
     // Read the workflow, so a change to the call there fails here
     $workflow = (string) file_get_contents(dirname(__DIR__, 2).'/.github/workflows/ci.yml');
 
-    // Expect the call to turn the mutation pass off and keep the annotation audit on
-    expect($workflow)->toContain('mutate: false')
-        ->and($workflow)->toContain('mutate-ignore: true');
+    // Expect no input turning the pass or the annotation audit off, and the pass pointed at src/
+    expect($workflow)->not->toMatch('/^\s*mutate: false\s*$/m')
+        ->and($workflow)->not->toMatch('/^\s*mutate-ignore: false\s*$/m')
+        ->and($workflow)->toMatch('/^\s*mutate-paths: src\s*$/m');
 });
 
 it('links the files it points readers to, and they exist', function (): void {

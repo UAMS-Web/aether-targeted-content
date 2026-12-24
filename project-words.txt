@@ -10,6 +10,8 @@
 # `phpcs` and `phpversion` are the tool and the PHP function the same ci-reusable.yml names (the phpcs job and
 # its inputs, the coverage steps), and `strtolower` is the PHP function inside the Pest mutator name
 # `UnwrapStrtolower` that the pcov-setup skill quotes (UAMS-Web/uams-claude-skills#839).
+# `uamsweb` is the handle prefix of the block and fieldset this add-on registers, a name that cannot be
+# reworded (american-english-prose, first category), and `fieldsets` is Statamic's own term for them.
 absint
 ABSPATH
 acfcdt
@@ -164,6 +166,7 @@ Fa'afafine
 facetwp
 fatals
 fieldset
+fieldsets
 fieldtype
 fieldtype's
 fieldtypes
@@ -596,6 +599,7 @@ uamshealth
 uamshealthmu
 uamsnow
 uamspeople
+uamsweb
 uamswppusher
 uasys
 ueberdosis
