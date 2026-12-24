@@ -38,6 +38,9 @@ trait PreloadsNewSets
         $field = $this->field();
         $detached = clone $field;
         $detached->setParent(null);
+        // Clearing the value only spares the copy preloading the saved sets, whose meta is discarded,
+        // so no output tells the copy with them from the copy without them.
+        // @pest-mutate-ignore: RemoveMethodCall
         $detached->setValue(null);
 
         // Run the replicator's own preload on the copy, so this one is never re-entered
