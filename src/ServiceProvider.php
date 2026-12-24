@@ -14,6 +14,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Device;
 use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
 use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
+use UAMSWeb\Aether\TargetedContent\Delivery\MissingConditions;
 
 /**
  * Service provider for the add-on.
@@ -53,12 +54,16 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * Bind the condition registry, one per application, so every caller reads the same conditions.
+     * Bind the condition registry, one per application, so every caller reads the same conditions,
+     * and the log of missing conditions, one per request.
      */
     #[\Override]
     public function register(): void
     {
         $this->app->singleton(ConditionRegistry::class);
+
+        // One log of missing conditions per request, so each handle is logged once in it
+        $this->app->scoped(MissingConditions::class);
     }
 
     /**

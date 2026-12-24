@@ -253,3 +253,21 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** `UAMS-Web/aether-targeted-content#7`; built by `UAMS-Web/aether-targeted-content#31` (the browser path) and `UAMS-Web/aether-targeted-content#32` (the server path).
 
+## 2026-12-24: A row left out for a missing condition is logged once per request (#43)
+
+**Decision.**
+- When a variant row names a condition, left on in the row, the registry does not hold (no class registered under the handle, or the handle on `aether-targeted-content.conditions.disabled`), a warning names the handle and the page's path, without the query string.
+- "Once" means once per handle per request: `MissingConditions` is bound as a scoped instance, which the framework replaces for each request, queue job or Octane request, and it remembers the handles it has logged.
+- The check runs in the `Variants` fieldtype's augmentation, where both paths' plans are built, so it covers both.
+
+**Why.**
+- Both paths already left such a row out silently, so a row that vanished after a condition was removed from the configuration left no trace.
+- Once per request keeps a page with many rows naming the same handle to one line, and under static caching a page is rendered once before it is cached, so the warning is not repeated for each visitor.
+
+**Rejected.**
+- Once per render of each row, which repeats the line for every row and block naming the handle.
+- Once per process, held in a static property, which on a long-running worker (Octane, a queue worker) logs a handle once for its whole life and never again.
+- Logging from `BrowserPlan` and `ServerPlan`, which cannot tell a missing condition from one the path cannot decide (`referrer`) without a second registry lookup in each.
+
+**Companion.** `UAMS-Web/aether-targeted-content#43`, spun off from `UAMS-Web/aether-targeted-content#10`.
+

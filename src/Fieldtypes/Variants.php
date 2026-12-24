@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 use Statamic\Fields\Values;
 use Statamic\Fieldtypes\Replicator;
 use UAMSWeb\Aether\TargetedContent\Delivery\BrowserPlan;
+use UAMSWeb\Aether\TargetedContent\Delivery\MissingConditions;
 use UAMSWeb\Aether\TargetedContent\Delivery\ServerPlan;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
 
@@ -87,6 +88,7 @@ class Variants extends Replicator
         // Add the plan to each augmented row
         $plans = app(BrowserPlan::class);
         $server = app(ServerPlan::class);
+        $missing = app(MissingConditions::class);
         foreach ($rows as $index => $row) {
             $set = $stored[$index] ?? null;
             if (! $row instanceof Values || ! \is_array($set)) {
@@ -100,6 +102,9 @@ class Variants extends Replicator
                     $augmented[$key] = $value;
                 }
             }
+
+            // Log a condition the row names that is not registered or is turned off
+            $missing->report($set);
 
             // Encode the plan; one that cannot be encoded leaves the row out
             $plan = $plans->row($set);

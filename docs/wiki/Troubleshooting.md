@@ -65,13 +65,14 @@ No visitor ever sees a variant, even one whose conditions they meet, and the bro
 
 A variant never shows, and its content is not in the page source.
 
-**Cause:** one of three:
+**Cause:** one of four:
 
 - The variant carries a condition neither path decides: `referrer`, or a cache-safe condition the site registered. Such a row is left out of the page, content and all. Its condition's name ends in `(not shown yet)` in the Control Panel.
+- The variant names a condition that is not registered, as after a site removes its own, or one the `aether-targeted-content.conditions.disabled` config turns off. Such a row is left out on either path, and the log holds a warning, "Targeted Content left out a variant row naming a condition that is not registered or is turned off", naming the condition's handle and the page's path. It is logged once per request, however many rows name the condition.
 - On the browser path, the variant's content would close its `template` early, as a stray `</template>` from a raw HTML or embed block does. Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row whose content would close its `template` early", naming the row's label and the page's path. A `noscript` in content that also holds `</template` has the same effect.
 - On the browser path, one of the variant's blocks renders an uncached region (`nocache`). This applies whether or not static caching is on. Such a row is left out, and the log holds a warning, "Targeted Content left out a variant row holding an uncached region, whose content is filled in after the row is checked", naming the row's label and the page's path.
 
-**Fix:** remove that condition from the variant, remove the stray `</template>` (or the `noscript`) from its content, or replace the block that uses `nocache`. See [Delivery](Reference.md#delivery).
+**Fix:** remove that condition from the variant (or register it, or take it off the disabled list), remove the stray `</template>` (or the `noscript`) from its content, or replace the block that uses `nocache`. See [Delivery](Reference.md#delivery).
 
 ## A block appears late, or not at all, under full static caching
 
