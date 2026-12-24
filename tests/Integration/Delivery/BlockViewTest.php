@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\View;
 use Statamic\Facades\Fieldset;
+use Statamic\Facades\User;
 use Statamic\Fields\Fields;
 use Statamic\Fields\Value;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
@@ -64,12 +66,53 @@ function storedTargetedBlock(): array
         'enabled' => true,
         'variants' => [
             storedVariant('spring', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [storedText('t-1', 'Spring is here')]),
-            storedVariant('members', 'all', [['id' => 'c-2', 'type' => 'signed_in', 'enabled' => true, 'state' => 'signed_in']], [storedText('t-2', 'Members only')]),
+            storedVariant('from-google', 'all', [['id' => 'c-2', 'type' => 'referrer', 'enabled' => true, 'hosts' => ['google.com'], 'match' => 'domain']], [storedText('t-2', 'From Google')]),
             storedVariant('paused', 'all', [], [storedText('t-3', 'Paused row')], false),
             storedVariant('phones', 'any', [['id' => 'c-3', 'type' => 'device', 'enabled' => true, 'devices' => ['phone']]], [storedText('t-4', 'On the go')]),
         ],
         'default_content' => [storedText('t-5', 'Welcome')],
     ];
+}
+
+/**
+ * A stored block with a row only a signed-in visitor matches, so the block needs the server.
+ *
+ * @return array<string, mixed>
+ */
+function storedServerBlock(): array
+{
+    $block = storedTargetedBlock();
+    $block['variants'] = [
+        storedVariant('spring', 'all', [['id' => 'c-1', 'type' => 'campaign_parameter', 'enabled' => true, 'parameter' => 'utm_campaign', 'value' => 'spring']], [storedText('t-1', 'Spring is here')]),
+        storedVariant('from-google', 'all', [['id' => 'c-2', 'type' => 'referrer', 'enabled' => true, 'hosts' => ['google.com'], 'match' => 'domain']], [storedText('t-2', 'From Google')]),
+        storedVariant('members', 'all', [['id' => 'c-3', 'type' => 'signed_in', 'enabled' => true, 'state' => 'signed_in']], [storedText('t-3', 'Members only')]),
+    ];
+
+    return $block;
+}
+
+/**
+ * An unsaved user to sign in as.
+ */
+function signedInMember(): Authenticatable
+{
+    $user = User::make()->email('member@example.test');
+    if (! $user instanceof Authenticatable) {
+        throw new LogicException('A Statamic user is not authenticatable.');
+    }
+
+    return $user;
+}
+
+/**
+ * Serve the next render to this visit.
+ *
+ * @param  string  $uri  The address visited.
+ * @param  array<string, string>  $server  The request's server variables, such as `HTTP_REFERER`.
+ */
+function visiting(string $uri, array $server = []): void
+{
+    app()->instance('request', Request::create($uri, 'GET', [], [], [], $server));
 }
 
 /**
@@ -110,7 +153,7 @@ it('leaves out a refused row and a turned-off row, content and all', function ()
     $html = renderedPage();
 
     // Expect neither row's content anywhere in the page
-    expect($html)->not->toContain('Members only')
+    expect($html)->not->toContain('From Google')
         ->and($html)->not->toContain('Paused row')
         ->and(substr_count($html, '<template'))->toBe(2);
 });
@@ -188,4 +231,61 @@ it('leaves out a row whose plan cannot be encoded', function (): void {
     // Expect no template and none of the row's content
     expect($html)->not->toContain('<template')
         ->and($html)->not->toContain('Broken row');
+});
+
+it('renders a block with a row that needs the server on the server, with no rows or script in the page', function (): void {
+    // Render for a guest with no campaign
+    visiting('/');
+    $html = renderedPage(storedServerBlock());
+
+    // Expect the server container holding only the default content
+    expect($html)->toContain('data-aether-targeted-content-server')
+        ->and($html)->toContain('<p class="fixture-text">Welcome</p>')
+        ->and($html)->not->toContain('<template')
+        ->and($html)->not->toContain('targeted-content.js')
+        ->and($html)->not->toContain('Spring is here')
+        ->and($html)->not->toContain('Members only');
+});
+
+it('shows a signed-in visitor the row only signed-in visitors match, and nothing else', function (): void {
+    // Render for a signed-in visitor with no campaign
+    test()->actingAs(signedInMember());
+    visiting('/');
+    $html = renderedPage(storedServerBlock());
+
+    // Expect the members row in place of the default content
+    expect($html)->toContain('<p class="fixture-text">Members only</p>')
+        ->and($html)->not->toContain('Welcome')
+        ->and($html)->not->toContain('Spring is here');
+});
+
+it('decides the rows on the server from top to bottom, the cache-safe ones included', function (): void {
+    // Render for a signed-in visitor on the spring campaign, which both the first and last rows match
+    test()->actingAs(signedInMember());
+    visiting('/?utm_campaign=spring');
+    $html = renderedPage(storedServerBlock());
+
+    // Expect the first row only
+    expect($html)->toContain('<p class="fixture-text">Spring is here</p>')
+        ->and($html)->not->toContain('Members only')
+        ->and($html)->not->toContain('Welcome');
+});
+
+it('leaves out a row with a condition neither path decides, on the server too', function (): void {
+    // Render for a guest arriving from Google, whom only the referrer row matches
+    visiting('/', ['HTTP_REFERER' => 'https://www.google.com/']);
+    $html = renderedPage(storedServerBlock());
+
+    // Expect the default content, not the referrer row
+    expect($html)->not->toContain('From Google')
+        ->and($html)->toContain('<p class="fixture-text">Welcome</p>');
+});
+
+it('keeps a block whose rows need nothing from the server on the browser path', function (): void {
+    // Render the browser-path fixture, whose refused referrer row needs nothing from the server
+    $html = renderedPage();
+
+    // Expect the browser path
+    expect($html)->toContain('data-aether-targeted-content>')
+        ->and($html)->not->toContain('data-aether-targeted-content-server');
 });

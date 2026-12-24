@@ -7,6 +7,7 @@ One entry per symptom: what the reader sees, its cause, and the fix.
 - [A save is refused for a nested Targeted Content block](#a-save-is-refused-for-a-nested-targeted-content-block)
 - [Visitors always see the default content](#visitors-always-see-the-default-content)
 - [A variant is missing from the page](#a-variant-is-missing-from-the-page)
+- [A block appears late, or not at all, under full static caching](#a-block-appears-late-or-not-at-all-under-full-static-caching)
 - [Fixed](#fixed)
 
 ## Adding the Targeted Content block to an entry fails
@@ -64,9 +65,17 @@ No visitor ever sees a variant, even one whose conditions they meet, and the bro
 
 A variant never shows, and its content is not in the page source.
 
-**Cause:** the variant carries a condition the browser cannot decide: `referrer`, `signed_in`, `region` or one the site registered. Such a row is left out of the page, content and all, until a server-side path exists (`UAMS-Web/aether-targeted-content#32`).
+**Cause:** the variant carries a condition neither path decides: `referrer`, or a cache-safe condition the site registered. Such a row is left out of the page, content and all. Its condition's name ends in `(not shown yet)` in the Control Panel.
 
-**Fix:** use only `date_range`, `campaign_parameter` and `device` in that variant, or wait for `#32`. See [Delivery](Reference.md#delivery).
+**Fix:** remove that condition from the variant. See [Delivery](Reference.md#delivery).
+
+## A block appears late, or not at all, under full static caching
+
+A block whose rows check the signed-in state or the region shows nothing at first, or never fills in, while the rest of the page shows at once.
+
+**Cause:** such a block is on the server path, in Statamic's uncached region. Under full static caching the page's file holds only a placeholder, and Statamic's script fills it with a second request once the page loads. If that request fails, or a content security policy blocks Statamic's script, the block stays empty.
+
+**Fix:** check the browser's network panel for the `/!/nocache` request and its answer. If the wait is too long, remove the conditions marked `(uncached)` from the block's variants so it takes the browser path. See [Server path](Reference.md#server-path).
 
 ## Fixed
 

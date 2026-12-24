@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 
 use Statamic\Fieldtypes\Replicator;
+use UAMSWeb\Aether\TargetedContent\Conditions\BrowserCondition;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
+use UAMSWeb\Aether\TargetedContent\Delivery\BrowserPlan;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Concerns\PreloadsNewSets;
 
 /**
@@ -85,11 +87,13 @@ class Conditions extends Replicator
      */
     public static function sets(ConditionRegistry $registry): array
     {
-        // Describe each enabled condition as a set
+        // Describe each enabled condition as a set, saying which path it puts the block on
         $sets = [];
         foreach ($registry->enabled() as $handle => $condition) {
+            [$suffix, $instructions] = self::path($condition);
             $sets[$handle] = [
-                'display' => $condition->label(),
+                'display' => $condition->label().$suffix,
+                'instructions' => $instructions,
                 'fields' => self::setFields($condition),
             ];
         }
@@ -100,6 +104,28 @@ class Conditions extends Replicator
         }
 
         return ['conditions' => ['display' => 'Conditions', 'sets' => $sets]];
+    }
+
+    /**
+     * What a condition's set tells the editor about the path it puts the block on: a suffix for
+     * its name, which each row's conditions show, and its instructions.
+     *
+     * @param  Condition  $condition  The condition.
+     * @return array{0: string, 1: string}
+     */
+    private static function path(Condition $condition): array
+    {
+        if (! $condition->cacheSafe()) {
+            return [' (uncached)', 'Needs the server: the whole block is rendered for each visit, outside the page cache, and only the matching row is sent.'];
+        }
+
+        // The handles are non-numeric strings, which PHP compares the same way strictly or not
+        // @pest-mutate-ignore: TrueToFalse
+        if ($condition instanceof BrowserCondition && \in_array($condition->handle(), BrowserPlan::BROWSER_HANDLES, true)) {
+            return ['', "Decided in the visitor's browser. The page stays cached, and every row the browser can decide is in its source."];
+        }
+
+        return [' (not shown yet)', 'Not delivered yet: a row with this condition is left out of the page, content and all.'];
     }
 
     /**

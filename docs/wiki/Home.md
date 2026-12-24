@@ -2,7 +2,7 @@ Aether Targeted Content adds a page builder block that shows different content t
 
 A Targeted Content block holds variant rows, checked in order, and default content. Each row carries its own conditions, combined under `all` or `any`, and its own page builder blocks; a visitor sees the first row whose conditions match, or the default content when none does. No condition identifies or tracks a visitor: none writes a cookie, a session value, a cache entry or a log line, and none makes a network call.
 
-The block is decided in the visitor's browser, so a page carrying it can be cached whole. The browser decides the date, the campaign parameter and the device; a row that needs anything else is left out of the page for now. **Every row's content is public:** it is in the page source of every visitor. See [Delivery](Reference.md#delivery).
+A block whose rows check only the date, the campaign parameter or the device is decided in the visitor's browser, so the page can be cached whole, and **every row's content is public:** it is in the page source of every visitor. A block with a row that checks whether the visitor is signed in, or their region, is rendered on the server for each visit instead, outside the page cache, and only the matching row is sent. A row that checks the referring site is left out of the page for now. See [Delivery](Reference.md#delivery).
 
 The [README](https://github.com/UAMS-Web/aether-targeted-content#readme) keeps an overview, the requirements and installation.
 

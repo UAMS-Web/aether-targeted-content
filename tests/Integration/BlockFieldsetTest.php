@@ -26,6 +26,7 @@ use UAMSWeb\Aether\TargetedContent\Fieldtypes\Conditions;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\TargetedBlocks;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Variants;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
+use UAMSWeb\Aether\TargetedContent\Tests\Fixtures\FixedBrowserCondition;
 
 /** The handle of the stand-in for another add-on's block. */
 /**
@@ -342,6 +343,49 @@ it("offers one condition set per enabled condition, with each condition's fields
             ['handle' => 'start', 'field' => [...$dateRange->fields()['start'], 'validate' => $dateRange->rules()['start']]],
             ['handle' => 'end', 'field' => [...$dateRange->fields()['end'], 'validate' => $dateRange->rules()['end']]],
         ]);
+});
+
+it('names the path each condition puts the block on, in its set', function (): void {
+    $sets = arrayAt(fieldtypeConfig('aether_targeted_content_conditions'), 'sets.conditions.sets');
+    $browser = "Decided in the visitor's browser. The page stays cached, and every row the browser can decide is in its source.";
+    $server = 'Needs the server: the whole block is rendered for each visit, outside the page cache, and only the matching row is sent.';
+    $refused = 'Not delivered yet: a row with this condition is left out of the page, content and all.';
+
+    // Expect the browser conditions unmarked, the server ones marked uncached, and referrer not shown
+    expect(array_map(static fn (mixed $set): array => [data_get($set, 'display'), data_get($set, 'instructions')], $sets))->toBe([
+        DateRange::HANDLE => ['Date range', $browser],
+        CampaignParameter::HANDLE => ['Campaign parameter', $browser],
+        Device::HANDLE => ['Device', $browser],
+        Referrer::HANDLE => ['Referrer (not shown yet)', $refused],
+        SignedIn::HANDLE => ['Signed-in state (uncached)', $server],
+    ]);
+});
+
+it('tells the editor in the conditions field what an uncached condition costs', function (): void {
+    // Read the conditions field of the block's variant set
+    $fieldset = Fieldset::find('aether-targeted-content::uamsweb_block_targeted_content');
+    $variantFields = collect(arrayAt($fieldset?->contents(), 'fields.0.field.sets.variants.sets.variant.fields'));
+    $conditions = $variantFields->firstWhere('handle', 'conditions');
+
+    // Expect instructions naming both marks and the uncached path's cost
+    expect(data_get($conditions, 'field.instructions'))
+        ->toBeString()
+        ->toContain('(uncached)')
+        ->toContain('(not shown yet)')
+        ->toContain('every page view');
+});
+
+it('marks a site condition by its path: uncached when it needs the server, and not shown when the browser has no code for it', function (): void {
+    // Register a site's own browser condition the script does not decide, and one that needs the server
+    $registry = new ConditionRegistry;
+    $registry->register(new FixedBrowserCondition('weekday'));
+    $registry->register(new FixedBrowserCondition('membership', cacheSafe: false));
+
+    $sets = Conditions::sets($registry);
+
+    // Expect the first not shown and the second uncached
+    expect(dig($sets, 'conditions.sets.weekday.display'))->toEndWith(' (not shown yet)')
+        ->and(dig($sets, 'conditions.sets.membership.display'))->toEndWith(' (uncached)');
 });
 
 it('leaves a disabled condition out of the condition sets, and offers no group when none is enabled', function (): void {

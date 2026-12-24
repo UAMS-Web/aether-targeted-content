@@ -36,14 +36,34 @@ For example, Cloudflare's `CF-IPCountry` and `CF-Region-Code` (with its visitor 
 
 ## Delivery
 
+A block takes one of two paths, chosen from the conditions its rows carry. A row's turned-off conditions are skipped when choosing, as when matching.
+
+| Path | Chosen when | Where the row is picked | What the page holds |
+| --- | --- | --- | --- |
+| Server | any row carries a condition that is not cache-safe: `signed_in`, `region`, or a site condition whose `cacheSafe()` is `false` | on the server, for each visit, in Statamic's uncached region (`nocache`) | only the matching row, or the default content |
+| Browser | no row does | in the visitor's browser, by the add-on's script | every row the browser can decide, inert, and the default content |
+
+On either path, a row carrying a cache-safe condition the browser has no code for, `referrer` or a site condition, is refused: it is left out of the page with its content. So is a row naming a condition the configuration turns off or the add-on does not know.
+
+In the Control Panel, each condition's name says its path: `(uncached)` after a condition that puts the block on the server path, `(not shown yet)` after one that leaves its row out, and nothing after one the browser decides. The block's Conditions field says the same in its instructions.
+
+### Server path
+
+- **What is cached.** The rest of the page keeps its static cache. The block's container, `data-aether-targeted-content-server`, holds Statamic's uncached region, which is rendered for each visit.
+- **How the row is picked.** The server reads the visit (the query string, the user agent, the clock, the signed-in user and the configured region headers) and shows the first row that matches, deciding every row, the cache-safe ones included. A date range is read on the server's clock.
+- **Under full static caching.** Statamic serves the page's file and its script then asks the server for the region, so the block is empty until that request returns. The add-on reads the visit's query parameters from the page's address that request carries.
+- **The cost.** A server render of the block on every page view; under half static caching it happens inside the page's own request, and under full static caching it is an extra request from each visitor's browser. The cost on a given site is not measured here.
+
+### Browser path
+
 The block is decided in the visitor's browser, so a page carrying it can be cached whole: every visitor gets the same HTML.
 
 - **The rows.** Each variant row the browser can decide is rendered into the page inside a `template` element, which the browser neither shows nor loads. Its `data-aether-targeted-content-variant` attribute holds the row's plan: `match` and each condition's type and settings, read by the add-on as the server reads them (a date range's ends become instants on the site's clock, `app.timezone`).
 - **The default content.** It is rendered as usual, inside `data-aether-targeted-content-default`, and is what a visitor sees without the script.
 - **The script.** `vendor/aether-targeted-content/frontend/targeted-content.js` loads right after each block, without `defer`, so it runs before the rest of the page is parsed. It puts the first row that matches in place of the default content and marks the block `data-aether-targeted-content-decided`. It reads only the address's query string, the user agent and the clock, and stores and sends nothing. `php please install` publishes it, or `php artisan vendor:publish --tag=aether-targeted-content`.
-- **The browser list.** The browser decides only `date_range`, `campaign_parameter` and `device`. A row carrying any other condition, `referrer`, `signed_in`, `region` or one a site registers (even one that is cache-safe and implements `BrowserCondition`), is refused: it is left out of the page with its content, so no visitor sees it. A server-side path for those conditions is `UAMS-Web/aether-targeted-content#32`. A row's turned-off conditions are skipped, as on the server.
+- **The browser list.** The browser decides only `date_range`, `campaign_parameter` and `device`. A site condition is not on it, even one that is cache-safe and implements `BrowserCondition`, because the script has no code for it.
 
-**Warning:** row content is public. Every row the browser can decide is in the page source of every visitor, whichever row they are shown, so never put content in a variant that only some visitors may read. That includes timing: a row with a date range is in the page before its start and after its end, and the visitor's own clock decides it, so a date range is not an embargo.
+**Warning:** row content on the browser path is public. Every row the browser can decide is in the page source of every visitor, whichever row they are shown, so never put content in a variant that only some visitors may read. That includes timing: a row with a date range is in the page before its start and after its end, and the visitor's own clock decides it, so a date range is not an embargo.
 
 **Note:** on a visitor's first page with the block, the browser may briefly show the default content while the script downloads. Once the script is cached, the row is usually in place before the block is painted.
 

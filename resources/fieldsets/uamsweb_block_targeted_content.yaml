@@ -50,6 +50,7 @@ fields:
                   field:
                     type: aether_targeted_content_conditions
                     display: Conditions
+                    instructions: 'A condition marked (uncached) needs the server: it renders this whole block for each visit, outside the page cache, which costs a server render on every page view. Without one, the block is decided in the browser and the page stays cached. A condition marked (not shown yet) leaves its variant out of the page.'
                     button_label: 'Add condition'
                     localizable: false
                     replicator_preview: false
