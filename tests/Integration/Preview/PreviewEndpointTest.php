@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Testing\TestResponse;
 use Statamic\Auth\File\User as FileUser;
 use Statamic\Contracts\Auth\Role as RoleContract;
@@ -339,7 +340,7 @@ it('stores nothing: no session value, no cookie and no saved data carries the ch
     $cookies = $response->headers->getCookies();
     expect($cookies)->not->toBeEmpty();
     foreach ($cookies as $cookie) {
-        $decrypted = app('encrypter')->decrypt((string) $cookie->getValue(), false);
+        $decrypted = Crypt::decrypt((string) $cookie->getValue(), false);
         expect($cookie->getName())->toBeIn([config('session.cookie'), 'XSRF-TOKEN'])
             ->and(is_string($decrypted) ? $decrypted : '')->not->toBe('')
             ->and($decrypted)->not->toContain('marker');
