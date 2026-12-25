@@ -79,7 +79,7 @@ final readonly class SimulatedVisit
         }
 
         // A signed-in visit and its roles; a guest has none
-        $signedIn = ($visit['signed_in'] ?? false) === true;
+        $signedIn = filter_var($visit['signed_in'] ?? false, FILTER_VALIDATE_BOOL);
         $roles = $signedIn && \is_array($visit['roles'] ?? null) ? array_values(array_unique(array_filter($visit['roles'], \is_string(...)))) : [];
 
         return new VisitContext(

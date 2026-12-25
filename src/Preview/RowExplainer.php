@@ -41,14 +41,14 @@ final readonly class RowExplainer
     /**
      * Explain how a visit is served by a block's rows.
      *
-     * @param  list<array<array-key, mixed>>  $variants  The block's rows as stored.
+     * @param  list<array<array-key, mixed>>  $variants  The block's rows as stored, in the form's order. A row's `index`, and `shown`, are its position here, turned-off rows counted.
      * @param  VisitContext  $context  The simulated visit.
      * @return array{path: string, shown: ?int, rows: list<array{index: int, label: string, status: string, match: string, conditions: list<array{label: string, matched: bool, note: ?string}>, first_failing: ?string}>}
      */
     public function explain(array $variants, VisitContext $context): array
     {
-        // The rows the editor left on
-        $rows = array_values(array_filter($variants, static fn (array $row): bool => ($row['enabled'] ?? true) !== false));
+        // The rows the editor left on, each keyed by its position in the form
+        $rows = array_filter($variants, static fn (array $row): bool => ($row['enabled'] ?? true) !== false);
 
         // The block takes the server path when any row needs the server
         $serverPath = array_any($rows, $this->server->needsServer(...));

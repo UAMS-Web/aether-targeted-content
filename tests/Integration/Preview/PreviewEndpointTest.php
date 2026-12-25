@@ -297,34 +297,52 @@ it('reads a chosen country and subdivision for the region condition', function (
     'no country' => [[], false],
 ]);
 
-it('labels an unlabelled row by its position', function (): void {
-    $rows = [previewRow('', [])];
+it('labels an unlabelled row by its position in the form, turned-off rows counted', function (): void {
+    $rows = [previewRow('', []), previewRow('Off', [], 'all', false), previewRow('', [])];
 
-    expect(askPreview($rows)->json('rows.0.label'))->toBe('Variant 1');
+    $response = askPreview($rows);
+
+    expect(explained($response, 'label'))->toBe(['Variant 1', 'Variant 3'])
+        ->and(explained($response, 'index'))->toBe([0, 2])
+        ->and(explained($response, 'status'))->toBe(['shown', 'not_reached'])
+        ->and($response->json('shown'))->toBe(0);
 });
 
+it('reads a signed-in value the boolean rule accepts as signed in', function (mixed $signedIn, string $status): void {
+    $rows = [previewRow('Members', [previewCondition(SignedIn::HANDLE, ['state' => SignedIn::SIGNED_IN])])];
+
+    expect(askPreview($rows, ['signed_in' => $signedIn])->json('rows.0.status'))->toBe($status);
+})->with([
+    'true' => [true, 'shown'],
+    'one' => [1, 'shown'],
+    'the text one' => ['1', 'shown'],
+    'false' => [false, 'no_match'],
+    'zero' => [0, 'no_match'],
+    'the text zero' => ['0', 'no_match'],
+]);
+
 it('stores nothing: no session value, no cookie and no saved data carries the chosen visit', function (): void {
-    $editor = previewEditor();
-    test()->actingAs($editor);
-    $before = session()->all();
+    test()->actingAs(previewEditor());
 
     $response = test()->postJson(route('statamic.cp.aether-targeted-content.preview'), [
         'rows' => asTheFormHoldsThem([previewRow('Phones', [previewCondition(Device::HANDLE, ['devices' => ['phone']])])]),
         'visit' => ['at' => '2027-03-15T09:00', 'device' => 'phone', 'referrer' => 'marker-referrer.example', 'campaign_parameter' => 'marker_parameter', 'campaign_value' => 'marker-value'],
     ])->assertOk();
 
-    // Expect the session to hold only what it held before, with none of the chosen values
-    $after = session()->all();
-    $serialized = serialize($after);
-    expect(array_diff(array_keys($after), array_keys($before), ['_token', '_previous', '_flash']))->toBe([])
-        ->and($serialized)->not->toContain('marker')
+    // Expect no session value to carry any of the chosen values; the Control Panel's own
+    // middleware writes keys of its own on every request, such as the last activity
+    $serialized = serialize(session()->all());
+    expect($serialized)->not->toContain('marker')
         ->and($serialized)->not->toContain('2027-03-15');
 
-    // Expect no cookie but Laravel's session and request-forgery cookies, and none of the chosen values in them
+    // Expect no cookie but Laravel's session and request-forgery cookies, and, decrypted, none of the chosen values in them
     $cookies = $response->headers->getCookies();
+    expect($cookies)->not->toBeEmpty();
     foreach ($cookies as $cookie) {
+        $decrypted = app('encrypter')->decrypt((string) $cookie->getValue(), false);
         expect($cookie->getName())->toBeIn([config('session.cookie'), 'XSRF-TOKEN'])
-            ->and((string) $cookie->getValue())->not->toContain('marker');
+            ->and(is_string($decrypted) ? $decrypted : '')->not->toBe('')
+            ->and($decrypted)->not->toContain('marker');
     }
 
     // Expect the answer itself to be the one place the visit shows
@@ -342,6 +360,13 @@ it('refuses a visit it cannot read, naming the field', function (array $visit, s
     'an unknown device' => [['at' => '2027-03-15T09:00', 'device' => 'watch'], 'device'],
     'roles that are not a list' => [['at' => '2027-03-15T09:00', 'roles' => 'editor'], 'roles'],
 ]);
+
+it('refuses a row with no set type, naming it', function (): void {
+    test()->actingAs(previewEditor())
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [['label' => 'No type']], 'visit' => ['at' => '2027-03-15T09:00']])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['rows.0.type']);
+});
 
 it('answers an empty list of rows with no row shown', function (): void {
     $response = askPreview([]);
@@ -414,7 +439,8 @@ it('preloads the endpoint, the roles, whether the region condition is on, and th
     $untitled = Mockery::mock(RoleContract::class);
     $untitled->allows('handle')->andReturn('untitled');
     $untitled->allows('title')->andReturn(null);
-    Role::shouldReceive('all')->andReturn(collect([Role::make('editor')->title('Editor'), Role::make('ghost'), $untitled, 'not a role']));
+    $roles = collect([Role::make('editor')->title('Editor'), Role::make('ghost'), $untitled, 'not a role']);
+    Role::shouldReceive('all')->andReturn($roles);
     $fieldtype = new Field('preview', ['type' => 'aether_targeted_content_preview'])->fieldtype();
     if (! $fieldtype instanceof Preview) {
         throw new LogicException('The preview field did not resolve its fieldtype.');

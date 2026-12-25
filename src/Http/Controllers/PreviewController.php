@@ -19,7 +19,7 @@ use UAMSWeb\Aether\TargetedContent\ServiceProvider;
  * The request carries the block's rows as the editor holds them, unsaved changes included,
  * and the simulated visit. The rows are processed as a save would process them, without their
  * content, and decided against the visit. Nothing is stored: the response is the only place
- * the simulated values go, and the entry, the session and the cookies are left as they were.
+ * the simulated values go, and none of them is written to the entry, the session or a cookie.
  */
 final class PreviewController
 {
@@ -36,6 +36,7 @@ final class PreviewController
             ...SimulatedVisit::rules(),
             'rows' => ['present', 'array'],
             'rows.*' => ['array'],
+            'rows.*.type' => ['required', 'string'],
         ]);
 
         // Process the rows as a save would, leaving out their content, which no condition reads
