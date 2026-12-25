@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\TargetedContent\Tests\Fixtures;
 
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Cookie;
+
 /**
  * A class that makes the calls `tests/Unit/ArchitectureTest.php` forbids in `src/`.
  *
@@ -26,5 +29,23 @@ final class ArchViolation
     public function resolve(string $host): string
     {
         return gethostbyname($host);
+    }
+
+    /**
+     * Remember a visit in a cookie, the session and the cache, which the state rule must be able to see.
+     */
+    public function remember(string $value): void
+    {
+        Cookie::queue('visit', $value);
+        session()->put('visit', $value);
+        Cache::put('visit', $value);
+    }
+
+    /**
+     * Read the request directly, which the request rule must be able to see.
+     */
+    public function header(): ?string
+    {
+        return request()->headers->get('Referer');
     }
 }

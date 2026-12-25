@@ -115,3 +115,9 @@ it('links the files it points readers to, and they exist', function (): void {
             ->and(dirname(__DIR__, 2).'/'.$path)->toBeFile();
     }
 });
+
+it('links the wiki pages on the conditions, privacy and editing', function (string $page): void {
+    // Expect a link to the page in the repository's wiki folder, and the page to exist
+    expect(readmeText())->toContain('](docs/wiki/'.$page.')')
+        ->and(dirname(__DIR__, 2).'/docs/wiki/'.$page)->toBeFile();
+})->with(['Conditions.md', 'Privacy.md', 'Editing-targeted-content.md']);

@@ -10,13 +10,19 @@ The [README](https://github.com/UAMS-Web/aether-targeted-content#readme) keeps a
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-targeted-content#installation): add the package to a Statamic install and publish its configuration.
 
+## Guides
+
+- [Editing targeted content](Editing-targeted-content.md): for editors: the order of the rows, the default content, and what is public.
+
 ## Troubleshooting
 
 - [Troubleshooting](Troubleshooting.md): one entry per symptom, with its cause and fix.
 
 ## Reference
 
-- [Reference](Reference.md): the configuration keys, the conditions and their settings, the region headers, and the fields the block stores.
+- [Conditions](Conditions.md): how a row is decided, each condition with what it reads and its `cacheSafe()` answer, and how a site adds its own.
+- [Privacy](Privacy.md): what the add-on reads about a visit, from where, and what it never stores, logs or sends.
+- [Reference](Reference.md): the configuration keys, the region headers, delivery, and the fields the block stores.
 
 ## Project
 

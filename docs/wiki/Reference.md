@@ -11,20 +11,9 @@ The page builder's own `aether-page-builder.blocks.disabled` list also hides the
 
 ## Conditions
 
-The conditions the add-on registers. Settings are stored beside `type` in each condition set. `cacheSafe()` answers whether the condition reads only what every visitor's browser also holds (the page's URL, the referrer, the user agent and the clock), so a statically cached page could decide it in the browser; `false` means it needs something only the server knows for that visitor. Being cache-safe is not enough on its own: the browser decides only `date_range`, `campaign_parameter` and `device`; see [Delivery](#delivery).
+The conditions, their settings and their `cacheSafe()` answers are on [Conditions](Conditions.md), with how a site adds its own. What they read about a visit is on [Privacy](Privacy.md).
 
-| Handle | Settings | Matches | `cacheSafe()` |
-| --- | --- | --- | --- |
-| `date_range` | `start`, `end`: a date and time, each optional | A visit between the two, both inclusive, on the site's clock (`app.timezone`). In the browser, the visitor's own clock is compared with those two instants. | `true` |
-| `campaign_parameter` | `parameter`, `value`: text, both required | A visit whose query parameter `parameter` equals `value` exactly. | `true` |
-| `device` | `devices`: any of `phone`, `tablet`, `desktop`, at least one | A visit whose user agent reads as one of them. An empty or unrecognized agent (a command-line client, a crawler that names no device) and a television match none. A crawler that sends a phone's or a desktop's agent, as Google's smartphone crawler does, reads as that device, and an iPad that asks for desktop sites reads as a desktop. | `true` |
-| `referrer` | `hosts`: a list of hosts, at least one; `match`: `domain` (default) or `exact` | A visit whose `Referer` host is on the list or, under `domain`, a subdomain of one (`google.com` matches `www.google.com`, not `cdn-google.com`). Only the host is read; the path and query string are ignored. Case is ignored, and an entry typed as a URL is read for its host. | `true` |
-| `signed_in` | `state`: `signed_out`, `signed_in` (default) or `roles`; `roles`: role handles, required when `state` is `roles` | A guest; any signed-in user; or a signed-in user holding any of the roles, directly or through a group. A super user without the role does not match, and a guest's roles are never read. | `false` |
-| `region` | `countries`: countries from Statamic's `countries` dictionary, stored as ISO 3166-1 alpha-3 codes (`USA`), at least one; `subdivisions`: optional ISO 3166-2 codes (`US-AR`) | A visit whose country header names one of the countries and, when subdivisions are chosen in that country, whose subdivision header names one of them. A chosen country with no subdivision chosen in it matches as a whole, and an entry that is not a whole code is ignored. Registered only while `region.country_header` is set. | `false` |
-
-A setting that cannot be read does not match. No condition writes a cookie, a session value, a cache entry or a log line, and none makes a network call.
-
-### Region headers
+## Region headers
 
 The add-on never looks up an IP address and keeps no location. A site that wants the `region` condition must sit behind an edge (a CDN or load balancer) that sets the visitor's location in request headers, and name those headers in `region.country_header` and `region.subdivision_header`. The edge must provide:
 
@@ -78,7 +67,7 @@ The Targeted Content block (`uamsweb_block_targeted_content`) stores these handl
 | `variants` | `aether_targeted_content_variants` | The variant rows, in the order they are checked. Each is a set of type `variant`. |
 | `variants.*.label` | `text`, required | A name for the variant, shown to editors only. |
 | `variants.*.match` | `button_group`, required | `all` (every condition must match) or `any` (one is enough). A variant with no conditions always matches. |
-| `variants.*.conditions` | `aether_targeted_content_conditions` | The variant's conditions, one set per condition, stored under the condition's handle (see [Conditions](#conditions)) with its settings beside `type`. The sets offered are the enabled conditions. |
+| `variants.*.conditions` | `aether_targeted_content_conditions` | The variant's conditions, one set per condition, stored under the condition's handle (see [Conditions](Conditions.md#the-shipped-conditions)) with its settings beside `type`. The sets offered are the enabled conditions. |
 | `variants.*.content` | `aether_targeted_content_blocks` | The page builder blocks a visitor sees when this variant is the first to match. |
 | `default_content` | `aether_targeted_content_blocks`, required | The page builder blocks a visitor sees when no variant matches. It must hold at least one block. |
 | `preview` | `aether_targeted_content_preview` | Nothing: a Control Panel control that previews the block as a chosen visitor (see [Preview](#preview)). The field always processes to nothing, so no value is saved under it. |
