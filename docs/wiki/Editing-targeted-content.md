@@ -8,6 +8,7 @@ A visitor sees the first variant row, from the top, whose conditions match. Rows
 - **A row with no conditions matches everyone.** Everything below it is never shown, so keep such a row last, or use the default content instead.
 - **`all` or `any`.** Under `all` every condition in the row must match; under `any` one is enough.
 - **A broken condition does not match.** A condition with a setting left empty never matches, so its row is skipped. A row carrying a condition the site has turned off is left out of the page.
+- **Check it with the preview.** The **Preview as a visitor** field at the end of the block takes a date, a device and the other values a visit carries, and shows which row that visit gets and, for each row that does not match, the first condition that fails. It reads the rows as the form holds them, unsaved changes included, and saves nothing.
 
 ## Always fill the default content
 

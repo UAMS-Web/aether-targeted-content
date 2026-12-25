@@ -40,6 +40,10 @@ On the browser path the add-on's script reads:
 
 The rows' plans it compares them with are in the page itself. Every row the browser can decide is in the page source of every visitor; see [Editing targeted content](Editing-targeted-content.md) for what that means for content.
 
+## The Control Panel preview
+
+The block's preview field reads no visitor at all. Its request comes from an editor signed in to the Control Panel and carries the block's rows and the visit the editor chose (the values listed under [Preview](Reference.md#preview)), and it is decided from those alone. Nothing chosen is stored: the answer is the only place the chosen values go, and none is written to the entry, the session or a cookie.
+
 ## What the add-on does write
 
 Two things outside the visit are written, and neither carries visitor data:
