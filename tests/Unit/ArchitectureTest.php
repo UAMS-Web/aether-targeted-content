@@ -7,7 +7,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Session;
+use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
+use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\Condition;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
@@ -93,7 +96,7 @@ const VISITOR_STATE = [
     Cookie::class,
     'Illuminate\\Cookie',
     'Illuminate\\Contracts\\Cookie',
-    'Symfony\\Component\\HttpFoundation\\Cookie',
+    SymfonyCookie::class,
     'cookie',
     'setcookie',
     'setrawcookie',
@@ -133,7 +136,7 @@ arch('the state check sees a cache entry written where one is')
 
 arch('only the visit context reads the request among the conditions')
     ->expect('UAMSWeb\\Aether\\TargetedContent\\Conditions')
-    ->not->toUse([Request::class, 'Illuminate\\Support\\Facades\\Request', 'Symfony\\Component\\HttpFoundation\\Request', 'request'])
+    ->not->toUse([Request::class, RequestFacade::class, SymfonyRequest::class, 'request'])
     ->ignoring(VisitContext::class);
 
 // Control for the request rule: the matcher sees the request read where it is
