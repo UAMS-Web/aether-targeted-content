@@ -372,7 +372,7 @@ it('refuses a visit it cannot read, naming the field', function (array $visit, s
     'a country that is not text' => [['at' => '2027-03-15T09:00', 'country' => ['US']], 'country'],
     'a country longer than two letters' => [['at' => '2027-03-15T09:00', 'country' => 'USA'], 'country'],
     'a subdivision that is not text' => [['at' => '2027-03-15T09:00', 'subdivision' => ['US-AR']], 'subdivision'],
-    'a subdivision longer than six characters' => [['at' => '2027-03-15T09:00', 'subdivision' => 'US-ARKA'], 'subdivision'],
+    'a subdivision longer than six characters' => [['at' => '2027-03-15T09:00', 'subdivision' => 'US-'.str_repeat('A', 4)], 'subdivision'],
 ]);
 
 it('refuses a request with no visit, or a visit that is not a set of values, naming it', function (array $body): void {
@@ -411,8 +411,8 @@ it('refuses rows it cannot read, naming them', function (array $body, string $fi
 it('explains raw rows: a row and a condition with no enabled key count as on, and a broken entry is skipped, not the rest', function (): void {
     $phone = ['type' => Device::HANDLE, 'devices' => ['phone']];
     $rows = [
-        ['label' => '', 'conditions' => [['type' => Device::HANDLE, 'enabled' => false, 'devices' => ['desktop']], 'not an entry', ['devices' => ['phone']], $phone]],
-        ['label' => 'Later', 'conditions' => [$phone]],
+        ['label' => '', 'match' => 'all', 'conditions' => [['type' => Device::HANDLE, 'enabled' => false, 'devices' => ['desktop']], 'not an entry', ['devices' => ['phone']], $phone]],
+        ['label' => 'Later', 'match' => 'all', 'conditions' => [$phone]],
     ];
 
     $answer = app(RowExplainer::class)->explain($rows, SimulatedVisit::context(['at' => '2027-03-15T09:00', 'device' => 'phone']));
