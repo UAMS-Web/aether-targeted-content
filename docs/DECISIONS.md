@@ -276,3 +276,26 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 - A row left out for another reason (an unreadable `match`, a set type without fields) is not logged; this covers missing conditions only.
 
 **Companion.** `UAMS-Web/aether-targeted-content#43`, spun off from `UAMS-Web/aether-targeted-content#10`.
+
+## 2026-12-24: The Control Panel preview decides the form's rows on the server, as the page would (#12)
+
+**Decision.**
+- The preview is a field of the block, `preview`, of a fieldtype that processes to nothing, so the replicator leaves it out of what it saves. Its component reads the block's rows beside it in the publish form and posts them, without their content, with the chosen visit to a Control Panel route.
+- The route processes the rows as a save would and decides them with the delivery code: the same path choice, the same plans (a row its path refuses is left out) and the same `ConditionEvaluator`. Each condition is also checked on its own, so a row that does not match names the first condition that fails.
+- The simulated visit is a `VisitContext` built from the request alone. A device class becomes a user agent of that class, a referrer host a referring address, and a campaign parameter a query parameter, so each condition reads the simulation exactly as it reads a visit.
+
+**Why.**
+- Deciding on the server keeps one implementation of every condition; the browser script decides only three of them, and a site's own conditions exist only in PHP.
+- Reading the form, not the saved entry, lets an editor check a change before saving it, which is when the answer is useful.
+- A field in the block puts the control beside the rows it explains, without a screen of its own or an entry action that would need the entry saved first.
+
+**Rejected.**
+- Running the browser script against the form in the Control Panel, which covers three conditions and none that needs the server.
+- A preview from the saved entry, which hides the effect of unsaved changes.
+- Keeping the simulated visit in the session, so it survives a reload, which the ticket rules out.
+
+**Residual.**
+- The preview does not run the checks on a row's content (a stray `</template>`, an uncached region), which still leave such a row out of the page.
+- A browser-path date range is read on the site's clock in the preview and on the visitor's clock on the page.
+
+**Companion.** `UAMS-Web/aether-targeted-content#12`.
