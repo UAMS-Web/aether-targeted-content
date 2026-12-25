@@ -26,6 +26,8 @@ A visit is read once per block, into a `VisitContext`, from these values and no 
 
 Nothing else about the visitor is read: not the IP address, a cookie, the session's contents, the user's name or email, or any other header. A header that is not configured is not read.
 
+Two more request values are read, neither about the visitor: whether the request is Statamic's `nocache` request, to know where the query parameters come from, and the page's path, without its query string, to name the page in a log warning (see below).
+
 ## What is read in the browser
 
 On the browser path the add-on's script reads:
