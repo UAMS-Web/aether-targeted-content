@@ -54,6 +54,16 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The Control Panel routes: the preview of a block as a chosen visitor.
+     *
+     * The path is set in `bootRoutes()`, because a property default cannot start at this file's
+     * directory.
+     *
+     * @var array<string, string>
+     */
+    protected $routes = [];
+
+    /**
      * Bind the condition registry, one per application, so every caller reads the same conditions,
      * and the log of missing conditions, one per request.
      */
@@ -79,6 +89,19 @@ class ServiceProvider extends AddonServiceProvider
 
         // Add the block's view as the last place a view is looked for, so a host copy of it wins
         View::addLocation(__DIR__.'/../resources/views');
+    }
+
+    /**
+     * Register the Control Panel routes from `routes/cp.php`.
+     *
+     * @return $this
+     */
+    #[\Override]
+    protected function bootRoutes()
+    {
+        $this->routes = ['cp' => __DIR__.'/../routes/cp.php'];
+
+        return parent::bootRoutes();
     }
 
     /**

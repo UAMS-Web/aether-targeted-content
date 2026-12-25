@@ -23,6 +23,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Conditions\VisitContext;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Conditions;
+use UAMSWeb\Aether\TargetedContent\Fieldtypes\Preview;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\TargetedBlocks;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Variants;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
@@ -269,7 +270,8 @@ function variantFields(): array
 }
 
 it("keeps its stored handles: variants and default content, and a variant's label, match, conditions and content", function (): void {
-    expect(pluck(blockFieldsetFields(), 'handle'))->toBe(['variants', 'default_content'])
+    expect(pluck(blockFieldsetFields(), 'handle'))->toBe(['variants', 'default_content', 'preview'])
+        ->and(dig(blockField('preview'), 'type'))->toBe('aether_targeted_content_preview')
         ->and(dig(blockField('variants'), 'type'))->toBe('aether_targeted_content_variants')
         ->and(dig(blockField('default_content'), 'type'))->toBe('aether_targeted_content_blocks')
         ->and(array_keys(arrayAt(blockField('variants'), 'sets.variants.sets')))->toBe(['variant'])
@@ -463,8 +465,25 @@ it("answers one condition config key, and the replicator's config for a fieldtyp
 it('keeps its fieldtypes out of the blueprint builder', function (): void {
     expect((new Conditions)->selectable())->toBeFalse()
         ->and((new TargetedBlocks)->selectable())->toBeFalse()
-        ->and((new Variants)->selectable())->toBeFalse();
+        ->and((new Variants)->selectable())->toBeFalse()
+        ->and((new Preview)->selectable())->toBeFalse();
 });
+
+it('saves nothing for the preview, whatever the form holds for it, and gives a template nothing', function (mixed $held): void {
+    // Save a block whose preview field holds a chosen visit
+    $stored = arrayAt(valuesOf(filledPage([targetedBlock(['preview' => $held])])->process()), 'page_builder');
+
+    // Expect the block saved without a preview key, and the field's own passes to give nothing
+    expect(array_key_exists('preview', arrayAt($stored, '0')))->toBeFalse()
+        ->and(array_keys(arrayAt($stored, '0')))->toBe(['id', 'type', 'enabled', 'variants', 'default_content'])
+        ->and(fieldtypeOf('aether_targeted_content_preview')->process($held))->toBeNull()
+        ->and(fieldtypeOf('aether_targeted_content_preview')->preProcess($held))->toBeNull()
+        ->and(fieldtypeOf('aether_targeted_content_preview')->augment($held))->toBeNull();
+})->with([
+    'a chosen visit' => [['at' => '2027-03-01T09:00', 'device' => 'phone', 'signed_in' => true, 'roles' => ['editor']]],
+    'text' => ['2027-03-01'],
+    'nothing' => [null],
+]);
 
 it('validates, saves and reloads a block with several variants, each with its own conditions and content', function (): void {
     expect(pageErrors([targetedBlock()]))->toBe([]);

@@ -76,3 +76,11 @@ fields:
       replicator_preview: false
       validate:
         - required
+  -
+    handle: preview
+    field:
+      type: aether_targeted_content_preview
+      display: 'Preview as a visitor'
+      instructions: 'Choose a visit to see which variant it gets and why. The preview uses the variants as they are in this form, unsaved changes included, and nothing chosen here is saved.'
+      localizable: false
+      replicator_preview: false
