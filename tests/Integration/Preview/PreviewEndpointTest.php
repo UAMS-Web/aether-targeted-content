@@ -419,7 +419,7 @@ it('explains raw rows: a row and a condition with no enabled key count as on, an
 
     expect($answer)->toBe([
         'path' => 'browser',
-        'shown' => null,
+        'shown' => 1,
         'rows' => [
             [
                 'index' => 0,
