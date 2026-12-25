@@ -6,10 +6,12 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Statamic\Auth\File\User as FileUser;
+use Statamic\Contracts\Auth\Role as RoleContract;
 use Statamic\Facades\Fieldset;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
 use Statamic\Fields\Field;
+use Symfony\Component\HttpFoundation\Response;
 use UAMSWeb\Aether\TargetedContent\Conditions\CampaignParameter;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
 use UAMSWeb\Aether\TargetedContent\Conditions\DateRange;
@@ -76,7 +78,7 @@ function previewRow(string $label, array $conditions, string $match = 'all', boo
 /**
  * Stored rows as the Control Panel form holds them: preprocessed by the block's variants field.
  *
- * @param  list<array<string, mixed>>  $rows  The stored rows.
+ * @param  array<array-key, array<string, mixed>>  $rows  The stored rows.
  * @return array<array-key, mixed>
  */
 function asTheFormHoldsThem(array $rows): array
@@ -86,7 +88,9 @@ function asTheFormHoldsThem(array $rows): array
         throw new LogicException('The block fieldset has no variants field.');
     }
 
-    $held = $field->setValue($rows)->preProcess()->value();
+    $field->setValue($rows);
+    $preprocessed = $field->preProcess();
+    $held = $preprocessed instanceof Field ? $preprocessed->value() : null;
     if (! is_array($held)) {
         throw new LogicException('The variants field did not preprocess to a list.');
     }
@@ -97,12 +101,13 @@ function asTheFormHoldsThem(array $rows): array
 /**
  * Ask the preview endpoint as a signed-in editor.
  *
- * @param  list<array<string, mixed>>  $rows  The stored rows, sent as the form holds them.
- * @param  array<string, mixed>  $visit  The simulated visit, over a 2027-03-15 09:00 visit with nothing else.
+ * @param  array<array-key, array<string, mixed>>  $rows  The stored rows, sent as the form holds them.
+ * @param  array<array-key, mixed>  $visit  The simulated visit, over a 2027-03-15 09:00 visit with nothing else.
+ * @return TestResponse<Response>
  */
 function askPreview(array $rows, array $visit = []): TestResponse
 {
-    return test()->actingAs(previewEditor())->postJson(cp_route('aether-targeted-content.preview'), [
+    return test()->actingAs(previewEditor())->postJson(route('statamic.cp.aether-targeted-content.preview'), [
         'rows' => asTheFormHoldsThem($rows),
         'visit' => ['at' => '2027-03-15T09:00', ...$visit],
     ]);
@@ -111,7 +116,7 @@ function askPreview(array $rows, array $visit = []): TestResponse
 /**
  * One key of each explained row.
  *
- * @param  TestResponse  $response  The preview's answer.
+ * @param  TestResponse<Response>  $response  The preview's answer.
  * @param  string  $key  The key.
  * @return list<mixed>
  */
@@ -122,7 +127,11 @@ function explained(TestResponse $response, string $key): array
     return array_values(array_map(static fn (mixed $row): mixed => is_array($row) ? ($row[$key] ?? null) : null, is_array($rows) ? $rows : []));
 }
 
-/** A March row and a June row, each with a date range. */
+/**
+ * A March row and a June row, each with a date range.
+ *
+ * @return list<array<string, mixed>>
+ */
 function seasonRows(): array
 {
     return [
@@ -299,7 +308,7 @@ it('stores nothing: no session value, no cookie and no saved data carries the ch
     test()->actingAs($editor);
     $before = session()->all();
 
-    $response = test()->postJson(cp_route('aether-targeted-content.preview'), [
+    $response = test()->postJson(route('statamic.cp.aether-targeted-content.preview'), [
         'rows' => asTheFormHoldsThem([previewRow('Phones', [previewCondition(Device::HANDLE, ['devices' => ['phone']])])]),
         'visit' => ['at' => '2027-03-15T09:00', 'device' => 'phone', 'referrer' => 'marker-referrer.example', 'campaign_parameter' => 'marker_parameter', 'campaign_value' => 'marker-value'],
     ])->assertOk();
@@ -324,7 +333,7 @@ it('stores nothing: no session value, no cookie and no saved data carries the ch
 
 it('refuses a visit it cannot read, naming the field', function (array $visit, string $field): void {
     test()->actingAs(previewEditor())
-        ->postJson(cp_route('aether-targeted-content.preview'), ['rows' => [], 'visit' => $visit])
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [], 'visit' => $visit])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(["visit.{$field}"]);
 })->with([
@@ -341,7 +350,7 @@ it('answers an empty list of rows with no row shown', function (): void {
 });
 
 it('refuses a visitor who is not signed in to the Control Panel', function (): void {
-    test()->postJson(cp_route('aether-targeted-content.preview'), ['rows' => [], 'visit' => ['at' => '2027-03-15T09:00']])
+    test()->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [], 'visit' => ['at' => '2027-03-15T09:00']])
         ->assertUnauthorized();
 });
 
@@ -401,17 +410,21 @@ it('preloads the endpoint, the roles, whether the region condition is on, and th
         ServiceProvider::registerConditions(app(ConditionRegistry::class));
     }
 
-    // The roles, without writing the shared roles file
-    Role::shouldReceive('all')->andReturn(collect([Role::make('editor')->title('Editor'), Role::make('ghost')]));
-    $field = new Field('preview', ['type' => 'aether_targeted_content_preview']);
-    $fieldtype = $field->fieldtype();
+    // The roles, without writing the shared roles file: titled, titled by default, untitled, and not a role
+    $untitled = Mockery::mock(RoleContract::class);
+    $untitled->allows('handle')->andReturn('untitled');
+    $untitled->allows('title')->andReturn(null);
+    Role::shouldReceive('all')->andReturn(collect([Role::make('editor')->title('Editor'), Role::make('ghost'), $untitled, 'not a role']));
+    $fieldtype = new Field('preview', ['type' => 'aether_targeted_content_preview'])->fieldtype();
+    if (! $fieldtype instanceof Preview) {
+        throw new LogicException('The preview field did not resolve its fieldtype.');
+    }
 
-    expect($fieldtype)->toBeInstanceOf(Preview::class)
-        ->and($fieldtype->preload())->toBe([
-            'url' => cp_route('aether-targeted-content.preview'),
-            'roles' => [['value' => 'editor', 'label' => 'Editor']],
-            'region' => $region,
-            'timezone' => 'America/Chicago',
-            'now' => '2027-03-15T10:04',
-        ]);
+    expect($fieldtype->preload())->toBe([
+        'url' => route('statamic.cp.aether-targeted-content.preview'),
+        'roles' => [['value' => 'editor', 'label' => 'Editor'], ['value' => 'ghost', 'label' => 'Ghost'], ['value' => 'untitled', 'label' => 'untitled']],
+        'region' => $region,
+        'timezone' => 'America/Chicago',
+        'now' => '2027-03-15T10:04',
+    ]);
 })->with(['region on' => [true], 'region off' => [false]]);

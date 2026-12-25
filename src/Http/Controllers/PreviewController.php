@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\TargetedContent\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use LogicException;
 use Statamic\Facades\Fieldset;
 use Statamic\Fields\Field;
 use UAMSWeb\Aether\TargetedContent\Preview\RowExplainer;
@@ -31,7 +32,7 @@ final class PreviewController
     public function __invoke(Request $request, RowExplainer $explainer): JsonResponse
     {
         // Read the rows and the simulated visit
-        $validated = $request->validate([
+        $request->validate([
             ...SimulatedVisit::rules(),
             'rows' => ['present', 'array'],
             'rows.*' => ['array'],
@@ -39,19 +40,26 @@ final class PreviewController
 
         // Process the rows as a save would, leaving out their content, which no condition reads
         $rows = [];
-        foreach ($validated['rows'] as $row) {
-            unset($row['content']);
-            $rows[] = $row;
+        foreach ($request->array('rows') as $row) {
+            if (\is_array($row)) {
+                unset($row['content']);
+                $rows[] = $row;
+            }
         }
 
         $field = Fieldset::find('aether-targeted-content::'.ServiceProvider::BLOCK)?->fields()->get('variants');
-        abort_unless($field instanceof Field, 500, 'The Targeted Content fieldset has no variants field.');
-        $stored = $field->setValue($rows)->process()->value();
+        if (! $field instanceof Field) {
+            throw new LogicException('The Targeted Content fieldset has no variants field.');
+        }
+
+        $field->setValue($rows);
+        $processed = $field->process();
+        $stored = $processed instanceof Field ? $processed->value() : null;
 
         // Explain the stored rows for the visit
         return response()->json($explainer->explain(
             \is_array($stored) ? array_values(array_filter($stored, \is_array(...))) : [],
-            SimulatedVisit::context($validated['visit']),
+            SimulatedVisit::context($request->array('visit')),
         ));
     }
 }

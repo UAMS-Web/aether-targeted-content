@@ -100,8 +100,9 @@ class ServiceProvider extends AddonServiceProvider
     protected function bootRoutes()
     {
         $this->routes = ['cp' => __DIR__.'/../routes/cp.php'];
+        parent::bootRoutes();
 
-        return parent::bootRoutes();
+        return $this;
     }
 
     /**

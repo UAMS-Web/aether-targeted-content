@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\TargetedContent\Fieldtypes;
 
+use Statamic\Contracts\Auth\Role as RoleContract;
 use Statamic\Facades\Role;
 use Statamic\Fields\Fieldtype;
 use UAMSWeb\Aether\TargetedContent\Conditions\ConditionRegistry;
@@ -85,16 +86,17 @@ class Preview extends Fieldtype
         // The roles, by handle and title
         $roles = [];
         foreach (Role::all() as $role) {
-            $handle = $role->handle();
+            $handle = $role instanceof RoleContract ? $role->handle() : null;
             if (\is_string($handle)) {
-                $roles[] = ['value' => $handle, 'label' => (string) $role->title()];
+                $title = $role->title();
+                $roles[] = ['value' => $handle, 'label' => \is_string($title) ? $title : $handle];
             }
         }
 
         $timezone = config()->string('app.timezone');
 
         return [
-            'url' => cp_route('aether-targeted-content.preview'),
+            'url' => route('statamic.cp.aether-targeted-content.preview'),
             'roles' => $roles,
             'region' => app(ConditionRegistry::class)->find(Region::HANDLE) !== null,
             'timezone' => $timezone,
