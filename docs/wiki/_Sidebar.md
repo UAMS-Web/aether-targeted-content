@@ -8,8 +8,14 @@
 
 - [Troubleshooting](Troubleshooting.md)
 
+**Guides**
+
+- [Editing targeted content](Editing-targeted-content.md)
+
 **Reference**
 
+- [Conditions](Conditions.md)
+- [Privacy](Privacy.md)
 - [Reference](Reference.md)
 - [README](https://github.com/UAMS-Web/aether-targeted-content#readme)
 
