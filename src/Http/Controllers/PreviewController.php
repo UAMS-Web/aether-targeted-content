@@ -48,18 +48,27 @@ final class PreviewController
             }
         }
 
+        // The add-on registers the fieldset and its variants field, so the guard below only narrows
+        // the types for static analysis and no request reaches it
+        // @pest-mutate-ignore: RemoveNullSafeOperator
         $field = Fieldset::find('aether-targeted-content::'.ServiceProvider::BLOCK)?->fields()->get('variants');
+        // @pest-mutate-ignore: InstanceOfToTrue
         if (! $field instanceof Field) {
             throw new LogicException('The Targeted Content fieldset has no variants field.');
         }
 
         $field->setValue($rows);
         $processed = $field->process();
+        // A field's `process()` returns the field, so the check only narrows its untyped return
+        // @pest-mutate-ignore: InstanceOfToTrue
         $stored = $processed instanceof Field ? $processed->value() : null;
+
+        /** @var list<array<array-key, mixed>> $variants The replicator's processed value is a list of rows. */
+        $variants = \is_array($stored) ? $stored : [];
 
         // Explain the stored rows for the visit
         return response()->json($explainer->explain(
-            \is_array($stored) ? array_values(array_filter($stored, \is_array(...))) : [],
+            $variants,
             SimulatedVisit::context($request->array('visit')),
         ));
     }

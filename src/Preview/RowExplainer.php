@@ -58,6 +58,8 @@ final readonly class RowExplainer
         foreach ($rows as $index => $row) {
             // A row the path refuses is left out of the page
             $planned = $serverPath ? $this->server->row($row) !== null : $this->browser->row($row) !== null;
+            // No combinator is an empty string, so any string standing in for a missing one reads as `all`
+            // @pest-mutate-ignore: EmptyStringToNotEmpty
             $match = Combinator::tryFrom(\is_string($row['match'] ?? null) ? $row['match'] : '') ?? Combinator::All;
             $conditions = $this->conditions($row, $context);
             $matched = $planned && $this->evaluator->matches($context, $match, self::entries($row));
@@ -114,6 +116,8 @@ final readonly class RowExplainer
 
             // Check the condition against its settings, without the replicator's own keys
             unset($entry['type'], $entry['id'], $entry['enabled']);
+            // No condition reads a numbered key, so the filter only states that the settings are named
+            // @pest-mutate-ignore: UnwrapArrayFilter
             $settings = array_filter($entry, \is_string(...), ARRAY_FILTER_USE_KEY);
             $checked[] = ['label' => $condition->label(), 'matched' => $condition->matches($context, $settings), 'note' => null];
         }
@@ -132,6 +136,8 @@ final readonly class RowExplainer
         $entries = [];
         foreach (\is_array($row['conditions'] ?? null) ? $row['conditions'] : [] as $entry) {
             if (\is_array($entry)) {
+                // No condition reads a numbered key, so the filter only states that the settings are named
+                // @pest-mutate-ignore: UnwrapArrayFilter
                 $entries[] = array_filter($entry, \is_string(...), ARRAY_FILTER_USE_KEY);
             }
         }

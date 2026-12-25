@@ -22,6 +22,7 @@ use UAMSWeb\Aether\TargetedContent\Conditions\Referrer;
 use UAMSWeb\Aether\TargetedContent\Conditions\Region;
 use UAMSWeb\Aether\TargetedContent\Conditions\SignedIn;
 use UAMSWeb\Aether\TargetedContent\Fieldtypes\Preview;
+use UAMSWeb\Aether\TargetedContent\Preview\RowExplainer;
 use UAMSWeb\Aether\TargetedContent\Preview\SimulatedVisit;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
@@ -360,7 +361,88 @@ it('refuses a visit it cannot read, naming the field', function (array $visit, s
     'a date it cannot read' => [['at' => 'not a date'], 'at'],
     'an unknown device' => [['at' => '2027-03-15T09:00', 'device' => 'watch'], 'device'],
     'roles that are not a list' => [['at' => '2027-03-15T09:00', 'roles' => 'editor'], 'roles'],
+    'a role that is not text' => [['at' => '2027-03-15T09:00', 'roles' => [['editor']]], 'roles.0'],
+    'a signed-in value that is not a yes or no' => [['at' => '2027-03-15T09:00', 'signed_in' => 'maybe'], 'signed_in'],
+    'a referrer that is not text' => [['at' => '2027-03-15T09:00', 'referrer' => ['a.example']], 'referrer'],
+    'a referrer too long' => [['at' => '2027-03-15T09:00', 'referrer' => str_repeat('a', 256)], 'referrer'],
+    'a campaign parameter that is not text' => [['at' => '2027-03-15T09:00', 'campaign_parameter' => ['utm']], 'campaign_parameter'],
+    'a campaign parameter too long' => [['at' => '2027-03-15T09:00', 'campaign_parameter' => str_repeat('a', 256)], 'campaign_parameter'],
+    'a campaign value that is not text' => [['at' => '2027-03-15T09:00', 'campaign_value' => ['spring']], 'campaign_value'],
+    'a campaign value too long' => [['at' => '2027-03-15T09:00', 'campaign_value' => str_repeat('a', 256)], 'campaign_value'],
+    'a country that is not text' => [['at' => '2027-03-15T09:00', 'country' => ['US']], 'country'],
+    'a country longer than two letters' => [['at' => '2027-03-15T09:00', 'country' => 'USA'], 'country'],
+    'a subdivision that is not text' => [['at' => '2027-03-15T09:00', 'subdivision' => ['US-AR']], 'subdivision'],
+    'a subdivision longer than six characters' => [['at' => '2027-03-15T09:00', 'subdivision' => 'US-ARKA'], 'subdivision'],
 ]);
+
+it('refuses a request with no visit, or a visit that is not a set of values, naming it', function (array $body): void {
+    test()->actingAs(previewEditor())
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [], ...$body])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['visit']);
+})->with([
+    'no visit' => [[]],
+    'a visit that is text' => [['visit' => 'tomorrow']],
+]);
+
+it('accepts every optional value left empty, and a value at its longest', function (): void {
+    $visit = ['at' => '2027-03-15T09:00', 'device' => null, 'referrer' => null, 'campaign_parameter' => null, 'campaign_value' => null, 'country' => null, 'subdivision' => null];
+
+    test()->actingAs(previewEditor())
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [], 'visit' => $visit])
+        ->assertOk();
+    test()->actingAs(previewEditor())
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['rows' => [], 'visit' => ['at' => '2027-03-15T09:00', 'referrer' => str_repeat('a', 255), 'campaign_parameter' => str_repeat('a', 255), 'campaign_value' => str_repeat('a', 255), 'country' => 'US', 'subdivision' => 'US-ARK']])
+        ->assertOk();
+});
+
+it('refuses rows it cannot read, naming them', function (array $body, string $field): void {
+    test()->actingAs(previewEditor())
+        ->postJson(route('statamic.cp.aether-targeted-content.preview'), ['visit' => ['at' => '2027-03-15T09:00'], ...$body])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field]);
+})->with([
+    'no rows' => [[], 'rows'],
+    'rows that are text' => [['rows' => 'all of them'], 'rows'],
+    'a row that is text' => [['rows' => ['a row']], 'rows.0'],
+    'a row type that is not text' => [['rows' => [['type' => ['variant']]]], 'rows.0.type'],
+]);
+
+it('explains raw rows: a row and a condition with no enabled key count as on, and a broken entry is skipped, not the rest', function (): void {
+    $phone = ['type' => Device::HANDLE, 'devices' => ['phone']];
+    $rows = [
+        ['label' => '', 'conditions' => [['type' => Device::HANDLE, 'enabled' => false, 'devices' => ['desktop']], 'not an entry', ['devices' => ['phone']], $phone]],
+        ['label' => 'Later', 'conditions' => [$phone]],
+    ];
+
+    $answer = app(RowExplainer::class)->explain($rows, SimulatedVisit::context(['at' => '2027-03-15T09:00', 'device' => 'phone']));
+
+    expect($answer)->toBe([
+        'path' => 'browser',
+        'shown' => null,
+        'rows' => [
+            [
+                'index' => 0,
+                'label' => 'Variant 1',
+                'status' => 'left_out',
+                'match' => 'all',
+                'conditions' => [
+                    ['label' => 'Unknown condition', 'matched' => false, 'note' => 'This condition is not registered or is turned off, so it never matches.'],
+                    ['label' => 'Device', 'matched' => true, 'note' => null],
+                ],
+                'first_failing' => null,
+            ],
+            [
+                'index' => 1,
+                'label' => 'Later',
+                'status' => 'shown',
+                'match' => 'all',
+                'conditions' => [['label' => 'Device', 'matched' => true, 'note' => null]],
+                'first_failing' => null,
+            ],
+        ],
+    ]);
+});
 
 it('refuses a row with no set type, naming it', function (): void {
     test()->actingAs(previewEditor())
