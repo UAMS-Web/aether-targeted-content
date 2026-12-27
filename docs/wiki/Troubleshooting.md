@@ -1,6 +1,5 @@
 One entry per symptom: what the reader sees, its cause, and the fix.
 
-- [Adding the Targeted Content block to an entry fails](#adding-the-targeted-content-block-to-an-entry-fails)
 - [The region condition is not offered](#the-region-condition-is-not-offered)
 - [A region condition never matches](#a-region-condition-never-matches)
 - [A condition no longer matches after a configuration change](#a-condition-no-longer-matches-after-a-configuration-change)
@@ -9,14 +8,6 @@ One entry per symptom: what the reader sees, its cause, and the fix.
 - [A variant is missing from the page](#a-variant-is-missing-from-the-page)
 - [A block appears late, or not at all, under full static caching](#a-block-appears-late-or-not-at-all-under-full-static-caching)
 - [Fixed](#fixed)
-
-## Adding the Targeted Content block to an entry fails
-
-Choosing the Targeted Content block, or any other block, in a page builder field on an entry fails in the Control Panel.
-
-**Cause:** the page builder's own field cannot add a block on an entry until [`UAMS-Web/aether-page-builder#176`](https://github.com/UAMS-Web/aether-page-builder/issues/176) is fixed. Inside a saved Targeted Content block, adding a variant, a condition or a block works, because the add-on's own fieldtypes do not call the endpoint that fails.
-
-**Fix:** none in this add-on; it follows the page builder release that fixes `#176`.
 
 ## The region condition is not offered
 
@@ -41,7 +32,7 @@ A variant with a `region` condition is never the one a visitor sees.
 
 A variant that used to match stops matching once `conditions.disabled` lists a condition it uses, or once `region.country_header` is emptied.
 
-**Cause:** a row that names an unknown or turned-off condition does not match, so the visitor sees a later row or the default content.
+**Cause:** a row that names an unknown or turned-off condition is left out of the page whole, even when it combines its conditions under `any` and another of them would match. The visitor sees a later row or the default content.
 
 **Fix:** take the handle out of `conditions.disabled` (or set the header again), or edit the variant to drop the condition.
 
@@ -85,3 +76,11 @@ A block whose rows check the signed-in state or the region shows nothing at firs
 ## Fixed
 
 Problems fixed in a release stay here, with the release that fixed them, instead of being deleted.
+
+### Adding the Targeted Content block to an entry fails
+
+With `aether-page-builder` earlier than 0.10.0, choosing the Targeted Content block, or any other block, in a page builder field on an entry fails in the Control Panel.
+
+**Cause:** the page builder's own field could not add a block on an entry: [`UAMS-Web/aether-page-builder#176`](https://github.com/UAMS-Web/aether-page-builder/issues/176). `aether-page-builder` 0.10.0 fixes it, and the add-on accepts 0.2 or later. Inside a saved Targeted Content block, adding a variant, a condition or a block works on any of them, because the add-on's own fieldtypes do not call the endpoint that failed.
+
+**Fix:** update `uams-web/aether-page-builder` to 0.10.0 or later.

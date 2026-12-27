@@ -7,7 +7,8 @@ A visitor sees the first variant row, from the top, whose conditions match. Rows
 - **Put the narrowest row first.** A row for phones during a spring campaign belongs above a row for the spring campaign alone, or phones never reach it.
 - **A row with no conditions matches everyone.** Everything below it is never shown, so keep such a row last, or use the default content instead.
 - **`all` or `any`.** Under `all` every condition in the row must match; under `any` one is enough.
-- **A broken condition does not match.** A condition with a setting left empty never matches, so its row is skipped. A row carrying a condition the site has turned off is left out of the page.
+- **A broken condition does not match.** A condition with a required setting left empty does not match: under `all` its row is skipped, and under `any` the row's other conditions still decide. Two settings may be left empty on purpose. A date range with no start or no end is open on that side, and with neither it matches every visit. A region condition with no subdivisions matches the whole country. A row carrying a condition the site has turned off is left out of the page.
+- **A condition you switch off is ignored.** Switching a condition off in its row's menu leaves the row's other conditions to decide; a row whose every condition is switched off matches everyone.
 - **Check it with the preview.** The **Preview as a visitor** field at the end of the block takes a date, a device and the other values a visit carries, and shows which row that visit gets and, for each row that does not match, the first condition that fails. It reads the rows as the form holds them, unsaved changes included, and saves nothing.
 
 ## Always fill the default content
