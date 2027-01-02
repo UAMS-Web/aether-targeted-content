@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\TargetedContent\Tests;
 
 use Illuminate\Foundation\Application;
+use ReflectionClass;
+use Statamic\Facades\Fieldset;
 use Statamic\Testing\AddonTestCase;
 use UAMSWeb\Aether\PageBuilder\ServiceProvider as PageBuilderServiceProvider;
+use UAMSWeb\Aether\Shared\ServiceProvider as SharedServiceProvider;
 use UAMSWeb\Aether\TargetedContent\ServiceProvider;
 
 /**
@@ -54,6 +57,25 @@ abstract class TestCase extends AddonTestCase
         array_splice($providers, $at === false ? \count($providers) : $at, 0, [PageBuilderServiceProvider::class]);
 
         return $providers;
+    }
+
+    /**
+     * Serve the page builder's and the shared add-on's fieldsets as `aether-page-builder::<handle>` and
+     * `aether-shared::<handle>`, as a host does.
+     *
+     * The namespace comes from the add-on's discovery, which Testbench runs only for the
+     * package under test, so it is added here from the dependency's own folder.
+     */
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Point each fieldset namespace at its installed package's folder
+        foreach (['aether-page-builder' => PageBuilderServiceProvider::class, 'aether-shared' => SharedServiceProvider::class] as $namespace => $provider) {
+            $root = dirname((string) new ReflectionClass($provider)->getFileName(), 2);
+            Fieldset::addNamespace($namespace, $root.'/resources/fieldsets');
+        }
     }
 
     /**
